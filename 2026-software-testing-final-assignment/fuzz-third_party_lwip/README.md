@@ -6,7 +6,8 @@
 - 语料从 10 个以太网帧扩展到 33 个确定性帧，加入 ARP 响应、IPv4 选项和分片、TCP 选项、ICMP 错误、IPv6 扩展头与邻居发现/组播监听报文。
 - 同预算下 LibFuzzer `cov` 从 766 增至 820（+7.1%），`ft` 从 909 增至 980（+7.8%）。这两个值是模糊测试反馈计数，不是源码行覆盖率。
 - 优化语料运行 10,000,000 次，48 秒完成，峰值 RSS 526 MB，退出码 0，日志中无 AddressSanitizer 错误。该短测不是 6 小时稳定性证明。
-- 当前机器的 WSL 启动返回 `E_ACCESSDENIED`，且没有可用 Clang/LLVM，所以源码行覆盖率与两个 CVE 的 ASan 动态复现仍需在 Linux/WSL 本地补跑。
+- 两个公开 CVE 已在 WSL、Clang 18 和 AddressSanitizer 下动态复现：mDNS 命中 `mdns_handle_response`，SNMPv3 命中 `snmp_parse_inbound_frame`，均报告 `stack-buffer-overflow`。ASan 中止被测进程，因此各自 `exit-code.txt` 为 1；验证脚本在确认报告和目标函数后返回成功。原始日志保存在 `reports/vulnerability-repro/20261203T142758Z/`。
+- 源码行覆盖率尚未测出；课程加分起点为 2,000 行。完整 6 小时稳定性运行也尚未完成，这两项仍需本地执行并保存证据。
 
 ## 目录
 
@@ -16,6 +17,7 @@
   - `fuzz/vuln_repro/`：启用 mDNS 搜索与 SNMPv3 的两个独立 ASan 回归目标及 PoC 生成器。该配置额外预留一个 netif client-data slot，并启用 SNMP MIB2 所需的 `MIB2_STATS`；SNMPv3 测试端提供匹配 PoC 的确定性引擎 ID 与 `lab` 用户回调。它们与 6 小时主目标分开，避免预期漏洞中断稳定性运行。
 - `reports/baseline-20k/`、`reports/optimized-20k/`：相同预算对照日志。
 - `reports/optimized-10m/`：10,000,000 次短时压力日志。
+- `reports/vulnerability-repro/20261203T142758Z/`：两项公开 CVE 的 ASan 原始日志及被测进程退出码。
 
 ## 本地运行
 
@@ -32,7 +34,7 @@ python3 fuzz/make_corpus.py --check
 ./report_coverage.sh fuzz/verify-run
 ```
 
-`report_coverage.sh` 会生成 `reports/verify-run/targets-coverage.txt`、`core-coverage.txt` 及 HTML。课程清单对 `third_party_lwip` 标注的行覆盖加分起点是 2,000 行；提交前应读取 `targets-coverage.txt` 的 `TOTAL` 行，确认已越过该起点。
+`report_coverage.sh` 会生成 `reports/verify-run/targets-coverage.txt`、`core-coverage.txt` 及 HTML。课程清单对 `third_party_lwip` 标注的行覆盖加分起点是 2,000 行；按 `targets-coverage.txt` 的 `TOTAL` 计算已覆盖行数，即 `Lines - Missed Lines`，必须严格大于 2,000 才达到起点。保留覆盖报告、HTML 和对应 profile 作为证据。
 
 两个公开缺陷回归需要单独启用 app 模块，生成确定性 PoC 并执行 ASan：
 
@@ -57,4 +59,4 @@ python3 fuzz/vuln_repro/generate_cve_corpus.py --check
 
 ## 范围说明
 
-默认 6 小时目标使用课程选定的 `ethernet_input` 接收路径，配置固定在 `fuzz/lwipopts.h`。mDNS 与 SNMPv3 回归会另行编译，分别验证 `mdns_handle_response` 和 `snmp_parse_inbound_frame`。两者是 lwIP 2.2.1 源码中的已公开上游缺陷；在本地 ASan 命令实际通过前，不应把静态源码确认写成动态复现结论。
+默认 6 小时目标使用课程选定的 `ethernet_input` 接收路径，配置固定在 `fuzz/lwipopts.h`。mDNS 与 SNMPv3 回归另行编译；本次已在 WSL2/Clang 18 下分别于 `mdns_handle_response` 和 `snmp_parse_inbound_frame` 复现 ASan 栈越界。两者是 lwIP 2.2.1 源码中的已公开上游缺陷，复现日志按时间戳归档。源码行覆盖与 6 小时稳定性仍待验证。

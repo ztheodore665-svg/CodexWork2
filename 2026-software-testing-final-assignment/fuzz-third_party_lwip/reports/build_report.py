@@ -1,4 +1,4 @@
-"""Create the four-page Chinese course report and workflow illustration."""
+"""Create the Chinese course report and workflow illustration."""
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -22,10 +22,24 @@ GRAY = "536574"
 
 
 def font_file(size: int):
-    for candidate in (r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\msyh.ttf", r"C:\Windows\Fonts\simhei.ttf"):
+    candidates = (
+        r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\msyh.ttf",
+        r"C:\Windows\Fonts\simhei.ttf",
+        "/mnt/c/Windows/Fonts/msyh.ttc",
+        "/mnt/c/Windows/Fonts/msyh.ttf",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    )
+    for candidate in candidates:
         if Path(candidate).exists():
-            return ImageFont.truetype(candidate, size)
-    return ImageFont.load_default()
+            try:
+                return ImageFont.truetype(candidate, size)
+            except OSError:
+                continue
+    raise FileNotFoundError(
+        "No Chinese-capable font found. Install fonts-noto-cjk or make Microsoft YaHei available."
+    )
 
 
 def draw_flowchart():
@@ -245,7 +259,7 @@ def create_report():
                     set_run_font(run, size=8.5, color=GRAY)
 
     add_heading(doc, "摘要")
-    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。源码行覆盖、两个公开缺陷的 ASan 动态复现和 6 小时稳定性仍需在 Ubuntu / WSL 执行，本报告不把这些待验证项记为已完成。")
+    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。两个公开缺陷已在 WSL2 / Clang 18 下通过 ASan 动态复现，完整日志已归档。源码行覆盖与 6 小时稳定性尚未完成，本报告将这两项保留为待验证。")
 
     add_heading(doc, "1 目标与测试思路")
     add_text(doc, "lwIP 是嵌入式 TCP/IP 协议栈，`ethernet_input` 接收长度不可信的二层帧，再根据 EtherType 分派到 ARP、IPv4、IPv6 等路径。边界长度、VLAN、分片、扩展头、协议选项和状态清理均适合覆盖引导模糊测试。课程默认配置关闭重组以保持单帧确定性；输入校验关闭若干 checksum gate，使变异更容易进入协议处理逻辑。")
@@ -291,25 +305,25 @@ def create_report():
     for i, head in enumerate(("缺陷", "触发条件 / 根因", "证据状态")):
         vtable.cell(0, i).text = head
     rows = [
-        ("CVE-2026-112062\nmDNS", "服务搜索期间收到超长非法 PTR RDATA；解码失败后，网络长度被直接 memcpy 到栈上 `mdns_domain`。SRV RDLENGTH < 6 也会触发长度下溢。", "源码与上游补丁已核对；ASan 动态日志待本机执行。"),
-        ("CVE-2026-8836\nSNMPv3", "`msgAuthenticationParameters` 超过 12 字节；长度断言被注释，解码器以网络 TLV 长度拷贝到固定栈缓冲区。", "源码与上游补丁已核对；ASan 动态日志待本机执行。"),
+        ("CVE-2026-112062\nmDNS", "服务搜索期间收到超长非法 PTR RDATA；解码失败后，网络长度被直接 memcpy 到栈上 `mdns_domain`。SRV RDLENGTH < 6 也会触发长度下溢。", "ASan 已确认：`mdns_handle_response`；日志 `reports/vulnerability-repro/20261203T142758Z/mdns/mdns.log`。被测进程 exit 1 为 ASan 中止的预期结果。"),
+        ("CVE-2026-8836\nSNMPv3", "`msgAuthenticationParameters` 超过 12 字节；长度断言被注释，解码器以网络 TLV 长度拷贝到固定栈缓冲区。", "ASan 已确认：`snmp_parse_inbound_frame`；日志 `reports/vulnerability-repro/20261203T142758Z/snmpv3/snmpv3.log`。被测进程 exit 1 为 ASan 中止的预期结果。"),
     ]
     for row in rows:
         cells = vtable.add_row().cells
         for i, value in enumerate(row): cells[i].text = value
     format_table(vtable)
     add_heading(doc, "已提供的确定性回归")
-    add_text(doc, "`fuzz/vuln_repro/` 含两个独立 driver、选项覆盖配置、CMake 构建脚本和确定性 Ethernet PoC。`config_vuln_repros.sh` 只有在日志同时包含 `AddressSanitizer: stack-buffer-overflow` 与对应函数名时才返回成功；否则保留失败日志，避免把仅有源码线索误报为动态确认。用户已在 WSL 成功完成编译和链接，但首版 PoC 未触发预期 ASan；已据日志修订种子，使 mDNS 样本到达 RDATA 拷贝分支，并使 SNMPv3 越界跨过整个栈上请求对象。修订样本待本机重跑确认。")
+    add_text(doc, "`fuzz/vuln_repro/` 含两个独立 driver、选项覆盖配置、CMake 构建脚本和确定性 Ethernet PoC。`config_vuln_repros.sh` 只有在日志同时包含 `AddressSanitizer: stack-buffer-overflow` 与对应函数名时才报告复现成功。用户在 WSL2 / Clang 18 下完成构建并成功复现两项越界：mDNS 300 字节非法 PTR RDATA 命中 `mdns_handle_response`；SNMPv3 4096 字节认证参数命中 `snmp_parse_inbound_frame`。ASan 中止使被测进程退出码为 1，脚本据日志校验后返回成功。原始日志与退出码保存在 `reports/vulnerability-repro/20261203T142758Z/`。")
     add_text(doc, "mDNS 上游修复：ab2f69c7；SNMPv3 上游修复：0c957ec。补丁将作为根因对照，不修改课程源代码。完整漏洞分析见 `reports/vulnerabilities/`。", size=9)
 
     add_heading(doc, "5 迭代记录、复现与结论")
     add_text(doc, "初始阶段直接使用起始 10 个语料运行基线；随后分析二层分派和协议前缀，按报文边界增加 23 个种子，并补充字典，固定 20k budget 做 A/B。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后再次执行；语料生成器加入 `--check` 和 SHA-256 manifest，避免手工改样本导致不可复现。")
-    add_text(doc, "执行环境限制：当前桌面会话不能直接读取用户 WSL 文件系统中的运行日志；用户已验证 WSL Clang 18、CMake 与 Ninja 可完成漏洞目标编译和链接。修订 PoC 的 ASan 复现、覆盖率报告与 6 小时稳定性运行仍由明确脚本保留为待本机验证项。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行必须超过该数后，才能申报覆盖率加分。")
+    add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志已复制并归档在 `reports/vulnerability-repro/20261203T142758Z/`。源码行覆盖报告与 6 小时稳定性运行仍待补充。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行中，已覆盖行数按 Lines − Missed Lines 计算，必须严格大于 2,000 才达到加分起点。")
     add_heading(doc, "本机最终验证顺序")
     for item in (
         "在 Ubuntu 24.04 / WSL2 安装课程依赖：`clang-18 llvm-18 libclang-rt-18-dev cmake ninja-build`。",
         "从交付包目录运行 `python3 fuzz/make_corpus.py --check`，再运行 `./config_fuzzing.sh --runs 20000 fuzz/verify-run` 与 `./report_coverage.sh fuzz/verify-run`，保存 TOTAL 行和 HTML 报告。",
-        "运行 `python3 fuzz/vuln_repro/generate_cve_corpus.py --check && ./config_vuln_repros.sh`；确认两份日志均命中预期函数与 ASan 报错。",
+        "已完成：`python3 fuzz/vuln_repro/generate_cve_corpus.py --check && ./config_vuln_repros.sh`；两份日志均命中预期函数与 ASan 栈越界，见 `reports/vulnerability-repro/20261203T142758Z/`。",
         "先检查覆盖/复现，再运行 `./run_6h.sh`；保留 `started-at.txt`、`finished-at.txt`、`exit-code.txt`、`parameters.txt` 与 `fuzz.log`。",
     ):
         add_bullet(doc, item)
@@ -318,7 +332,7 @@ def create_report():
     for i, head in enumerate(("项目", "证据文件", "提交判定")):
         evidence.cell(0, i).text = head
     for row in (
-        ("行覆盖", "reports/verify-run/targets-coverage.txt", "TOTAL > 2,000 行；保留 HTML 与原始 profile"),
+        ("行覆盖", "reports/verify-run/targets-coverage.txt", "TOTAL 已覆盖行数 = Lines − Missed Lines，须 > 2,000；保留 HTML 与 profile"),
         ("mDNS / SNMPv3", "reports/vulnerability-repro/<时间戳>/*.log", "分别命中预期函数与 ASan 栈越界；exit code 记录在案"),
         ("6 小时长稳", "fuzz/runs/6h-<UTC 时间>/", "elapsed ≥ 21,600 秒、退出码 0、无 sanitizer 错误"),
     ):
@@ -326,7 +340,7 @@ def create_report():
         for i, value in enumerate(row): cells[i].text = value
     format_table(evidence)
     add_heading(doc, "结论")
-    add_text(doc, "本阶段已完成 driver/语料/字典交付、20k 同预算优化对照、10M 短测和两项公开缺陷的源码级回归设计。最终成绩证据仍取决于本机源码覆盖报告、两项 ASan 复现日志及完整 6 小时运行；取得这些日志后应更新报告结果表，再提交。")
+    add_text(doc, "本阶段已完成 driver/语料/字典交付、20k 同预算优化对照、10M 短测和两项公开缺陷的 ASan 动态复现。mDNS `mdns_handle_response` 与 SNMPv3 `snmp_parse_inbound_frame` 均由 ASan 报告栈缓冲区溢出，原始日志和退出码已归档。要取得覆盖率加分证据，`targets-coverage.txt` 的 TOTAL 已覆盖行数（Lines − Missed Lines）必须大于 2,000；另需完成退出码 0、无 sanitizer 错误的 6 小时运行。")
     add_heading(doc, "参考资料")
     for item in (
         "LLVM, LibFuzzer 文档：llvm.org/docs/LibFuzzer.html",
