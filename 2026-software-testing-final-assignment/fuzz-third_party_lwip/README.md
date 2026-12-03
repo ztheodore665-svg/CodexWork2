@@ -13,7 +13,7 @@
 - `fuzz/myfuzzer.cpp`：课程 Ethernet 接收路径 Driver。
 - `fuzz/make_corpus.py`：生成 33 个确定性种子；`--check` 校验文件集、字节和 SHA-256。
 - `fuzz/target.dict`：以太网、IPv4/IPv6、TCP/ICMP 的结构关键字。
-  - `fuzz/vuln_repro/`：启用 mDNS 搜索与 SNMPv3 的两个独立 ASan 回归目标及 PoC 生成器。该配置额外预留一个 netif client-data slot，并启用 SNMP MIB2 所需的 `MIB2_STATS`。它们与 6 小时主目标分开，避免预期漏洞中断稳定性运行。
+  - `fuzz/vuln_repro/`：启用 mDNS 搜索与 SNMPv3 的两个独立 ASan 回归目标及 PoC 生成器。该配置额外预留一个 netif client-data slot，并启用 SNMP MIB2 所需的 `MIB2_STATS`；SNMPv3 测试端提供匹配 PoC 的确定性引擎 ID 与 `lab` 用户回调。它们与 6 小时主目标分开，避免预期漏洞中断稳定性运行。
 - `reports/baseline-20k/`、`reports/optimized-20k/`：相同预算对照日志。
 - `reports/optimized-10m/`：10,000,000 次短时压力日志。
 

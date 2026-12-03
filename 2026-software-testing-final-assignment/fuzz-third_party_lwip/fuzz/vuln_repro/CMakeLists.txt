@@ -16,6 +16,7 @@ foreach(source IN LISTS core_manifest)
 endforeach()
 
 set(app_sources
+    "${CMAKE_CURRENT_SOURCE_DIR}/snmpv3_fuzz_port.c"
     "${source_root}/src/apps/mdns/mdns.c"
     "${source_root}/src/apps/mdns/mdns_domain.c"
     "${source_root}/src/apps/mdns/mdns_out.c"
