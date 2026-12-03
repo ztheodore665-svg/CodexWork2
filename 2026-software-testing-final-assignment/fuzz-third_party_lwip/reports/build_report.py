@@ -1,0 +1,348 @@
+"""Create the four-page Chinese course report and workflow illustration."""
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+from docx import Document
+from docx.enum.section import WD_SECTION
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+
+HERE = Path(__file__).resolve().parent
+PACKAGE = HERE.parent
+OUT_DOCX = HERE / "姓名-学号-《软件测试实验》课程报告.docx"
+FLOW_PNG = HERE / "workflow.png"
+NAVY = "17324D"
+BLUE = "1D6FA5"
+PALE = "EAF3F8"
+LIGHT = "F3F6F9"
+GRAY = "536574"
+
+
+def font_file(size: int):
+    for candidate in (r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\msyh.ttf", r"C:\Windows\Fonts\simhei.ttf"):
+        if Path(candidate).exists():
+            return ImageFont.truetype(candidate, size)
+    return ImageFont.load_default()
+
+
+def draw_flowchart():
+    image = Image.new("RGB", (1600, 1040), "#F7F9FC")
+    draw = ImageDraw.Draw(image)
+    title_font = font_file(34)
+    box_font = font_file(28)
+    small_font = font_file(23)
+    draw.text((72, 28), "基于原始以太网帧的覆盖引导模糊测试", font=title_font, fill=f"#{NAVY}")
+
+    def box(rect, lines, fill="#FFFFFF", outline=f"#{BLUE}", font=box_font):
+        draw.rounded_rectangle(rect, radius=22, fill=fill, outline=outline, width=4)
+        x1, y1, x2, y2 = rect
+        items = lines.split("\n")
+        heights = [draw.textbbox((0, 0), t, font=font)[3] for t in items]
+        total = sum(heights) + (len(items) - 1) * 12
+        y = y1 + (y2 - y1 - total) / 2
+        for text in items:
+            bounds = draw.textbbox((0, 0), text, font=font)
+            x = x1 + (x2 - x1 - (bounds[2] - bounds[0])) / 2
+            draw.text((x, y), text, font=font, fill=f"#{NAVY}")
+            y += (bounds[3] - bounds[1]) + 12
+
+    def arrow(start, end, color=f"#{GRAY}", width=5):
+        draw.line((start, end), fill=color, width=width)
+        import math
+        angle = math.atan2(end[1] - start[1], end[0] - start[0])
+        length = 18
+        p1 = (end[0] - length * math.cos(angle - math.pi / 6), end[1] - length * math.sin(angle - math.pi / 6))
+        p2 = (end[0] - length * math.cos(angle + math.pi / 6), end[1] - length * math.sin(angle + math.pi / 6))
+        draw.polygon((end, p1, p2), fill=color)
+
+    box((70, 105, 475, 245), "33 个确定性帧语料\nARP · IPv4 · IPv6", fill="#EAF3F8")
+    box((598, 105, 1002, 245), "LibFuzzer 变异\n协议字典辅助", fill="#EAF3F8")
+    box((1125, 105, 1530, 245), "持久 fuzz 进程\nLLVMFuzzerTestOneInput", fill="#EAF3F8", font=small_font)
+    arrow((475, 175), (598, 175))
+    arrow((1002, 175), (1125, 175))
+    box((475, 330, 1125, 465), "构造 pbuf · 初始化 / 清理 netif\n每次输入隔离 ARP、ND 与 TCP 状态", fill="#FFF5DE", outline="#C68A20", font=small_font)
+    arrow((1328, 245), (1328, 295))
+    draw.line(((1328, 295), (800, 295), (800, 330)), fill=f"#{GRAY}", width=5)
+    arrow((800, 465), (800, 520))
+    box((475, 520, 1125, 650), "ethernet_input(frame, netif)\n以太网类型 / 长度边界 / 协议分派", fill="#E8F3EC", outline="#3C8A5B")
+    arrow((800, 650), (800, 700))
+    draw.line(((255, 700), (1345, 700)), fill=f"#{GRAY}", width=5)
+    branch = [
+        ((65, 740, 505, 865), "ARP · IPv4\nUDP · TCP · ICMP · IGMP", "#EDF3FB"),
+        ((580, 740, 1020, 865), "IPv6 扩展头\nICMPv6 · ND · MLD", "#EDF3FB"),
+        ((1095, 740, 1535, 865), "畸形 / 截断帧\n丢弃与异常边界", "#EDF3FB"),
+    ]
+    for rect, label, color in branch:
+        box(rect, label, fill=color, outline="#6486A8", font=small_font)
+        xmid = (rect[0] + rect[2]) // 2
+        arrow((xmid, 700), (xmid, 740))
+    box((445, 930, 1155, 1010), "ASan 检测 + 覆盖反馈 → 保留新路径 / 保存崩溃样本", fill="#F0EAF8", outline="#7854A3", font=small_font)
+    for xmid in (285, 800, 1315):
+        arrow((xmid, 865), (xmid, 900))
+        if xmid != 800:
+            draw.line(((xmid, 900), (xmid, 910), (800, 910), (800, 930)), fill=f"#{GRAY}", width=5)
+    draw.line(((445, 970), (32, 970), (32, 280), (800, 280)), fill="#7854A3", width=4)
+    arrow((800, 280), (800, 245), color="#7854A3", width=4)
+    image.save(FLOW_PNG)
+
+
+def set_run_font(run, name="Microsoft YaHei", size=9.5, bold=None, color=None):
+    run.font.name = name
+    run._element.rPr.rFonts.set(qn("w:eastAsia"), name)
+    run.font.size = Pt(size)
+    if bold is not None:
+        run.bold = bold
+    if color:
+        run.font.color.rgb = RGBColor.from_string(color)
+
+
+def set_cell_shading(cell, fill):
+    tc_pr = cell._tc.get_or_add_tcPr()
+    shade = OxmlElement("w:shd")
+    shade.set(qn("w:fill"), fill)
+    tc_pr.append(shade)
+
+
+def set_cell_margins(cell, top=75, start=100, bottom=75, end=100):
+    tc = cell._tc
+    tc_pr = tc.get_or_add_tcPr()
+    margins = tc_pr.first_child_found_in("w:tcMar")
+    if margins is None:
+        margins = OxmlElement("w:tcMar")
+        tc_pr.append(margins)
+    for edge, value in (("top", top), ("start", start), ("bottom", bottom), ("end", end)):
+        node = margins.find(qn(f"w:{edge}"))
+        if node is None:
+            node = OxmlElement(f"w:{edge}")
+            margins.append(node)
+        node.set(qn("w:w"), str(value))
+        node.set(qn("w:type"), "dxa")
+
+
+def format_table(table, header=True):
+    table.autofit = True
+    for row_index, row in enumerate(table.rows):
+        for cell in row.cells:
+            cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            set_cell_margins(cell)
+            if header and row_index == 0:
+                set_cell_shading(cell, NAVY)
+            elif row_index % 2 == 0:
+                set_cell_shading(cell, LIGHT)
+            for paragraph in cell.paragraphs:
+                paragraph.paragraph_format.space_after = Pt(0)
+                paragraph.paragraph_format.space_before = Pt(0)
+                for run in paragraph.runs:
+                    set_run_font(run, size=8.5, color="FFFFFF" if header and row_index == 0 else NAVY)
+                    if header and row_index == 0:
+                        run.bold = True
+
+
+def add_text(doc, text, bold_prefix=None, size=9.5, color=NAVY, after=3, style=None):
+    p = doc.add_paragraph(style=style)
+    p.paragraph_format.space_after = Pt(after)
+    p.paragraph_format.line_spacing = 1.08
+    if bold_prefix and text.startswith(bold_prefix):
+        r = p.add_run(bold_prefix)
+        set_run_font(r, size=size, bold=True, color=color)
+        r = p.add_run(text[len(bold_prefix):])
+        set_run_font(r, size=size, color=color)
+    else:
+        r = p.add_run(text)
+        set_run_font(r, size=size, color=color)
+    return p
+
+
+def add_heading(doc, text):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(5)
+    p.paragraph_format.space_after = Pt(3)
+    r = p.add_run(text)
+    set_run_font(r, size=12, bold=True, color=BLUE)
+    return p
+
+
+def add_bullet(doc, text):
+    p = doc.add_paragraph()
+    p.paragraph_format.left_indent = Inches(0.16)
+    p.paragraph_format.first_line_indent = Inches(-0.13)
+    p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.line_spacing = 1.05
+    r = p.add_run("•  " + text)
+    set_run_font(r, size=9.3, color=NAVY)
+    return p
+
+
+def set_page_field(paragraph):
+    run = paragraph.add_run()
+    begin = OxmlElement("w:fldChar")
+    begin.set(qn("w:fldCharType"), "begin")
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = " PAGE "
+    separate = OxmlElement("w:fldChar")
+    separate.set(qn("w:fldCharType"), "separate")
+    value = OxmlElement("w:t")
+    value.text = "1"
+    end = OxmlElement("w:fldChar")
+    end.set(qn("w:fldCharType"), "end")
+    for el in (begin, instr, separate, value, end):
+        run._r.append(el)
+    set_run_font(run, size=8, color=GRAY)
+
+
+def create_report():
+    doc = Document()
+    section = doc.sections[0]
+    section.page_width = Inches(8.27)
+    section.page_height = Inches(11.69)
+    section.top_margin = Inches(0.62)
+    section.bottom_margin = Inches(0.58)
+    section.left_margin = Inches(0.67)
+    section.right_margin = Inches(0.67)
+    section.header_distance = Inches(0.28)
+    section.footer_distance = Inches(0.28)
+    normal = doc.styles["Normal"]
+    normal.font.name = "Microsoft YaHei"
+    normal._element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
+    normal.font.size = Pt(9.5)
+    normal.paragraph_format.space_after = Pt(3)
+
+    header = section.header.paragraphs[0]
+    header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    r = header.add_run("软件测试实验大作业  |  lwIP 网络协议栈模糊测试")
+    set_run_font(r, size=8, color=GRAY)
+    footer = section.footer.paragraphs[0]
+    footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = footer.add_run("fuzz-third_party_lwip  ·  ")
+    set_run_font(r, size=8, color=GRAY)
+    set_page_field(footer)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_after = Pt(2)
+    r = p.add_run("面向 lwIP 的覆盖引导模糊测试实践")
+    set_run_font(r, size=20, bold=True, color=NAVY)
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_after = Pt(8)
+    r = p.add_run("目标：third_party_lwip · src/netif/ethernet.c::ethernet_input")
+    set_run_font(r, size=10, color=BLUE)
+
+    meta = doc.add_table(rows=2, cols=2)
+    meta.cell(0, 0).text = "姓名：________________"
+    meta.cell(0, 1).text = "学号：________________"
+    meta.cell(1, 0).text = "A/B：Windows x64；源码验证：Ubuntu 24.04"
+    meta.cell(1, 1).text = "源码版本：lwIP 2.2.1"
+    format_table(meta, header=False)
+    for row in meta.rows:
+        for cell in row.cells:
+            for p in cell.paragraphs:
+                for run in p.runs:
+                    set_run_font(run, size=8.5, color=GRAY)
+
+    add_heading(doc, "摘要")
+    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。源码行覆盖、两个公开缺陷的 ASan 动态复现和 6 小时稳定性仍需在 Ubuntu / WSL 执行，本报告不把这些待验证项记为已完成。")
+
+    add_heading(doc, "1 目标与测试思路")
+    add_text(doc, "lwIP 是嵌入式 TCP/IP 协议栈，`ethernet_input` 接收长度不可信的二层帧，再根据 EtherType 分派到 ARP、IPv4、IPv6 等路径。边界长度、VLAN、分片、扩展头、协议选项和状态清理均适合覆盖引导模糊测试。课程默认配置关闭重组以保持单帧确定性；输入校验关闭若干 checksum gate，使变异更容易进入协议处理逻辑。")
+    add_text(doc, "Driver 每次最多接收 4096 字节，包装为 pbuf 后调用 netif 的 `ethernet_input`；对每个输入重建并清理 netif、ARP / ND 状态和短时 TCP PCB。固定地址、时钟和随机种子降低非确定性，不使用真实网卡或主机 socket。")
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(1)
+    p.paragraph_format.space_after = Pt(0)
+    p.add_run().add_picture(str(FLOW_PNG), width=Inches(6.8))
+    cap = doc.add_paragraph("图 1　Ethernet 输入、协议分派与覆盖反馈流程")
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cap.paragraph_format.space_after = Pt(0)
+    for run in cap.runs:
+        set_run_font(run, size=8, color=GRAY)
+
+    doc.add_page_break()
+    add_heading(doc, "2 Driver 实现与优化")
+    add_bullet(doc, "引擎：LibFuzzer 持久化接口 `LLVMFuzzerTestOneInput`；源码构建采用 Clang、ASan、LLVM profile instrumentation 与 CMake/Ninja。")
+    add_bullet(doc, "输入：`make_corpus.py` 确定性生成 33 个 Ethernet 帧，覆盖 ARP 请求/响应、IPv4 选项/UDP/TCP/ICMP/IGMP、IPv6 扩展头/ND/MLD 和截断帧；SHA-256 manifest 用于回归核验。")
+    add_bullet(doc, "字典：增加 EtherType、IP 版本头、端口、TCP flag、IPv6 ICMP 等结构字节，提升变异形成可解析协议前缀的机会。")
+    add_bullet(doc, "隔离：Driver 清理每次输入创建的 netif、协议邻居状态和 TCP 临时连接；丢弃所有链路输出，避免外部网络副作用。")
+    add_bullet(doc, "报告：`report_coverage.sh` 合并 profile，分别输出推荐目标源文件及 core 文件的行/区域/分支报告与 HTML。")
+
+    add_heading(doc, "3 同预算对照与压力运行")
+    add_text(doc, "对照使用课程包同一 Windows x64 预编译 fuzz binary；只替换语料与字典。两组均使用 `-runs=20000 -seed=17 -max_len=4096 -timeout=10 -rss_limit_mb=1024`，因此预算一致。")
+    table = doc.add_table(rows=1, cols=5)
+    for i, head in enumerate(("配置", "语料", "初始 → 最终 cov", "最终 ft", "峰值 RSS")):
+        table.cell(0, i).text = head
+    for values in (
+        ("基线", "10 个", "532 → 766", "909", "47 MB"),
+        ("改进", "33 个", "593 → 820", "980", "48 MB"),
+    ):
+        cells = table.add_row().cells
+        for i, value in enumerate(values): cells[i].text = value
+    format_table(table)
+    add_text(doc, "最终 cov 提升 54（7.05%），ft 提升 71（7.81%）。cov/ft 是 LibFuzzer 的覆盖反馈计数，不等同于源代码行覆盖。初始值因种子集不同而不同；最终值是同等 fuzz 次数下观察到的结果。", size=9)
+    add_text(doc, "优化配置另完成 10,000,000 次运行：48 秒、约 208,333 exec/s、峰值 RSS 526 MB、退出码 0；日志未出现 ASan 报错。这证明短时吞吐与未崩溃，不替代课程要求的 6 小时稳定性证据。", size=9)
+
+    add_heading(doc, "4 缺陷分析与复现状态")
+    add_text(doc, "对 lwIP 2.2.1 源码与公开上游修复逐行比对，定位两个可由网络输入触发的栈越界写。两者位于默认课程 profile 未编译启用的可选应用，因此加入隔离的 ASan 回归 target；不把结果混入主 Ethernet 稳定性运行。漏洞编号均为公开 CVE，本实验目标是复核并形成可重复证据，不宣称独立原创发现。")
+
+    vtable = doc.add_table(rows=1, cols=3)
+    for i, head in enumerate(("缺陷", "触发条件 / 根因", "证据状态")):
+        vtable.cell(0, i).text = head
+    rows = [
+        ("CVE-2026-112062\nmDNS", "服务搜索期间收到 SRV RDLENGTH < 6；`rd_length - off` 无符号下溢，被用作栈上 `mdns_domain` 的 memcpy 长度。", "源码与上游补丁已核对；ASan 动态日志待本机执行。"),
+        ("CVE-2026-8836\nSNMPv3", "`msgAuthenticationParameters` 超过 12 字节；长度断言被注释，解码器以网络 TLV 长度拷贝到固定栈缓冲区。", "源码与上游补丁已核对；ASan 动态日志待本机执行。"),
+    ]
+    for row in rows:
+        cells = vtable.add_row().cells
+        for i, value in enumerate(row): cells[i].text = value
+    format_table(vtable)
+    add_heading(doc, "已提供的确定性回归")
+    add_text(doc, "`fuzz/vuln_repro/` 含两个独立 driver、选项覆盖配置、CMake 构建脚本和确定性 Ethernet PoC。`config_vuln_repros.sh` 只有在日志同时包含 `AddressSanitizer: stack-buffer-overflow` 与对应函数名时才返回成功；否则保留失败日志，避免把仅有源码线索误报为动态确认。PoC 文件与 driver 已通过字节/hash 校验和本机 g++ 语法检查，但当前环境缺少可用 Clang/WSL，尚未完成链接与执行。")
+    add_text(doc, "mDNS 上游修复：ab2f69c7；SNMPv3 上游修复：0c957ec。补丁将作为根因对照，不修改课程源代码。完整漏洞分析见 `reports/vulnerabilities/`。", size=9)
+
+    add_heading(doc, "5 迭代记录、复现与结论")
+    add_text(doc, "初始阶段直接使用起始 10 个语料运行基线；随后分析二层分派和协议前缀，按报文边界增加 23 个种子，并补充字典，固定 20k budget 做 A/B。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后再次执行；语料生成器加入 `--check` 和 SHA-256 manifest，避免手工改样本导致不可复现。")
+    add_text(doc, "工具限制：当前执行环境 WSL 返回 `E_ACCESSDENIED`，系统未提供 Clang/LLVM；因此源代码覆盖率、漏洞动态触发与 6 小时运行均由明确脚本保留为待本机验证项。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行必须超过该数后，才能申报覆盖率加分。")
+    add_heading(doc, "本机最终验证顺序")
+    for item in (
+        "在 Ubuntu 24.04 / WSL2 安装课程依赖：`clang-18 llvm-18 libclang-rt-18-dev cmake ninja-build`。",
+        "从交付包目录运行 `python3 fuzz/make_corpus.py --check`，再运行 `./config_fuzzing.sh --runs 20000 fuzz/verify-run` 与 `./report_coverage.sh fuzz/verify-run`，保存 TOTAL 行和 HTML 报告。",
+        "运行 `python3 fuzz/vuln_repro/generate_cve_corpus.py --check && ./config_vuln_repros.sh`；确认两份日志均命中预期函数与 ASan 报错。",
+        "先检查覆盖/复现，再运行 `./run_6h.sh`；保留 `started-at.txt`、`finished-at.txt`、`exit-code.txt`、`parameters.txt` 与 `fuzz.log`。",
+    ):
+        add_bullet(doc, item)
+    add_heading(doc, "加分证据检查表")
+    evidence = doc.add_table(rows=1, cols=3)
+    for i, head in enumerate(("项目", "证据文件", "提交判定")):
+        evidence.cell(0, i).text = head
+    for row in (
+        ("行覆盖", "reports/verify-run/targets-coverage.txt", "TOTAL > 2,000 行；保留 HTML 与原始 profile"),
+        ("mDNS / SNMPv3", "reports/vulnerability-repro/<时间戳>/*.log", "分别命中预期函数与 ASan 栈越界；exit code 记录在案"),
+        ("6 小时长稳", "fuzz/runs/6h-<UTC 时间>/", "elapsed ≥ 21,600 秒、退出码 0、无 sanitizer 错误"),
+    ):
+        cells = evidence.add_row().cells
+        for i, value in enumerate(row): cells[i].text = value
+    format_table(evidence)
+    add_heading(doc, "结论")
+    add_text(doc, "本阶段已完成 driver/语料/字典交付、20k 同预算优化对照、10M 短测和两项公开缺陷的源码级回归设计。最终成绩证据仍取决于本机源码覆盖报告、两项 ASan 复现日志及完整 6 小时运行；取得这些日志后应更新报告结果表，再提交。")
+    add_heading(doc, "参考资料")
+    for item in (
+        "LLVM, LibFuzzer 文档：llvm.org/docs/LibFuzzer.html",
+        "lwIP 上游 mDNS 修复：github.com/lwip-tcpip/lwip/commit/ab2f69c7d8980c01cdd67ed4b23ac61118ed0205",
+        "lwIP 上游 SNMPv3 修复：github.com/lwip-tcpip/lwip/commit/0c957ec03054eb6c8205e9c9d1d05d90ada3898c",
+        "GitHub Advisory Database, CVE-2026-8836：GHSA-3w8m-3w76-f6mh；Debian Security Tracker, CVE-2026-112062。",
+    ):
+        add_bullet(doc, item)
+
+    doc.core_properties.title = "面向 lwIP 的覆盖引导模糊测试实践"
+    doc.core_properties.subject = "软件测试实验大作业报告"
+    doc.core_properties.author = ""
+    doc.save(OUT_DOCX)
+
+
+if __name__ == "__main__":
+    draw_flowchart()
+    create_report()
+    print(f"Created {OUT_DOCX}")

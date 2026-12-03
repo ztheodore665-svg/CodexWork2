@@ -1,0 +1,17 @@
+flowchart TD
+    A[确定性语料 33 个以太网帧<br/>以太网 / ARP / IPv4 / IPv6] --> B[LibFuzzer<br/>变异 + target.dict]
+    B --> C[LLVMFuzzerTestOneInput<br/>每次输入重置 netif 与协议状态]
+    C --> D[pbuf 封装原始字节]
+    D --> E[ethernet_input]
+    E --> F{二层分派}
+    F -->|ARP| G[ARP / ND / ICMP]
+    F -->|IPv4| H[IPv4 / UDP / TCP / ICMP / IGMP]
+    F -->|IPv6| I[IPv6 / 扩展头 / ICMPv6 / MLD]
+    F -->|异常帧| J[长度、类型与边界拒绝路径]
+    G --> K[ASan + LLVM 覆盖反馈]
+    H --> K
+    I --> K
+    J --> K
+    K -->|新增路径| L[保留最小化语料并继续变异]
+    K -->|崩溃| M[保存 artifact → 复现 / 定位 / 报告]
+    L --> B

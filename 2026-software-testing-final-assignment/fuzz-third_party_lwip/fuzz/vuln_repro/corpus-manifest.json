@@ -1,0 +1,12 @@
+[
+  {
+    "file": "mdns-cve-2026-112062-srv-rdlen-zero.bin",
+    "bytes": 138,
+    "sha256": "f719893e97db94c6f6b844fb99de9c2e70eeac20f5d9fe79db8c3add32374969"
+  },
+  {
+    "file": "snmpv3-cve-2026-8836-authparams-oversized.bin",
+    "bytes": 173,
+    "sha256": "1a4ec6275f2ef123ca9c8c2ef84a9825dc5d9681c1c7e5073979e1695f912e51"
+  }
+]
