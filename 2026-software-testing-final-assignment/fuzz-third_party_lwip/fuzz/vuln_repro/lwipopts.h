@@ -4,6 +4,8 @@
 /* Reuse the course receive-path profile, then opt in only to the two audited apps. */
 #include "../lwipopts.h"
 
+/* mDNS stores per-netif responder state in a dynamically allocated client slot. */
+#define LWIP_NUM_NETIF_CLIENT_DATA 1
 #define LWIP_MDNS_RESPONDER 1
 #define LWIP_MDNS_SEARCH 1
 #define LWIP_SNMP 1
