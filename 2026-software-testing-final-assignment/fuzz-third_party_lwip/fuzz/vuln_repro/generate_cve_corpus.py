@@ -128,6 +128,14 @@ def check() -> bool:
         if entry["bytes"] != len(data) or entry["sha256"] != hashlib.sha256(data).hexdigest():
             print(f"CVE seed manifest differs: {name}", file=sys.stderr)
             return False
+    expected_paths = {
+        ROOT / "corpus" / ("mdns" if name.startswith("mdns-") else "snmpv3") / name
+        for name in seeds
+    }
+    actual_paths = set((ROOT / "corpus").rglob("*.bin"))
+    if actual_paths != expected_paths:
+        print("CVE corpus contains missing or unexpected binary seeds", file=sys.stderr)
+        return False
     return True
 
 
@@ -146,6 +154,13 @@ def main() -> int:
         print(f"Verified {len(seeds)} deterministic CVE reproducers")
         return 0
 
+    expected_paths = {
+        ROOT / "corpus" / ("mdns" if name.startswith("mdns-") else "snmpv3") / name
+        for name in seeds
+    }
+    for stale_path in (ROOT / "corpus").rglob("*.bin"):
+        if stale_path not in expected_paths:
+            stale_path.unlink()
     for name, data in seeds.items():
         subdir = "mdns" if name.startswith("mdns-") else "snmpv3"
         target = ROOT / "corpus" / subdir / name
