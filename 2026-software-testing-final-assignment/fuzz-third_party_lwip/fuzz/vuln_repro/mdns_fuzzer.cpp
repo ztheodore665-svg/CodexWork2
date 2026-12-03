@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -67,18 +68,41 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     IP4_ADDR(&mask, 255, 255, 255, 0);
     IP4_ADDR(&gateway, 192, 0, 2, 254);
     if (!netif_add(&interface, &address, &mask, &gateway, nullptr,
-                   interface_init, ethernet_input)) return 0;
+                   interface_init, ethernet_input)) {
+        std::fprintf(stderr, "mdns_fuzzer: netif_add failed\n");
+        return 0;
+    }
     netif_set_default(&interface);
     netif_create_ip6_linklocal_address(&interface, 1);
     netif_ip6_addr_set_state(&interface, 0, IP6_ADDR_PREFERRED);
     netif_set_up(&interface);
     netif_set_link_up(&interface);
 
-    bool mdns_added = mdns_resp_add_netif(&interface, "fuzz-node") == ERR_OK;
+    err_t mdns_add_error = mdns_resp_add_netif(&interface, "fuzz-node");
+    if (mdns_add_error != ERR_OK) {
+        std::fprintf(stderr, "mdns_fuzzer: mdns_resp_add_netif failed: %d\n",
+                     static_cast<int>(mdns_add_error));
+        netif_set_down(&interface);
+        netif_set_link_down(&interface);
+        etharp_cleanup_netif(&interface);
+        nd6_cleanup_netif(&interface);
+        netif_remove(&interface);
+        return 0;
+    }
     u8_t request_id = 0;
-    bool search_started = mdns_added &&
-        mdns_search_service("node", "_http", DNSSD_PROTO_TCP, &interface,
-                            search_result, nullptr, &request_id) == ERR_OK;
+    err_t search_error = mdns_search_service("node", "_http", DNSSD_PROTO_TCP,
+        &interface, search_result, nullptr, &request_id);
+    if (search_error != ERR_OK) {
+        std::fprintf(stderr, "mdns_fuzzer: mdns_search_service failed: %d\n",
+                     static_cast<int>(search_error));
+        mdns_resp_remove_netif(&interface);
+        netif_set_down(&interface);
+        netif_set_link_down(&interface);
+        etharp_cleanup_netif(&interface);
+        nd6_cleanup_netif(&interface);
+        netif_remove(&interface);
+        return 0;
+    }
 
     pbuf *packet = pbuf_alloc(PBUF_RAW, static_cast<u16_t>(size), PBUF_RAM);
     if (packet) {
@@ -90,8 +114,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         }
     }
 
-    if (search_started) mdns_search_stop(request_id);
-    if (mdns_added) mdns_resp_remove_netif(&interface);
+    mdns_search_stop(request_id);
+    mdns_resp_remove_netif(&interface);
     netif_set_down(&interface);
     netif_set_link_down(&interface);
     etharp_cleanup_netif(&interface);

@@ -21,7 +21,7 @@ run_case() {
     local name=$1 binary=$2 input=$3 expected_frame=$4 out="$results/$1"
     local status=0 symbol
     if [ "$name" = mdns ]; then symbol=mdns_handle_response; else symbol=snmp_parse_inbound_frame; fi
-    LLVM_PROFILE_FILE="$out/$name.profraw" "$binary" -runs=1 -seed=17 -max_len=4096 \
+    LLVM_PROFILE_FILE="$out/$name.profraw" "$binary" -runs=1 -seed=17 -max_len=8192 \
         -timeout=10 -rss_limit_mb=1024 "-artifact_prefix=$out/artifacts/" "$input" \
         >"$out/$name.log" 2>&1 || status=$?
     printf '%s\n' "$status" >"$out/exit-code.txt"
@@ -36,7 +36,7 @@ run_case() {
 
 status=0
 run_case mdns "$vuln/bin/mdns_fuzzer" \
-    "$vuln/corpus/mdns/mdns-cve-2026-112062-srv-rdlen-zero.bin" CVE-2026-112062 || status=1
+    "$vuln/corpus/mdns/mdns-cve-2026-112062-ptr-rdlen-300.bin" CVE-2026-112062 || status=1
 run_case snmpv3 "$vuln/bin/snmpv3_fuzzer" \
     "$vuln/corpus/snmpv3/snmpv3-cve-2026-8836-authparams-oversized.bin" CVE-2026-8836 || status=1
 printf 'Reproduction logs: %s\n' "$results"

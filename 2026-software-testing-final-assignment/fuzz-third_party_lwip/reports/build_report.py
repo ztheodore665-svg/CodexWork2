@@ -291,7 +291,7 @@ def create_report():
     for i, head in enumerate(("缺陷", "触发条件 / 根因", "证据状态")):
         vtable.cell(0, i).text = head
     rows = [
-        ("CVE-2026-112062\nmDNS", "服务搜索期间收到 SRV RDLENGTH < 6；`rd_length - off` 无符号下溢，被用作栈上 `mdns_domain` 的 memcpy 长度。", "源码与上游补丁已核对；ASan 动态日志待本机执行。"),
+        ("CVE-2026-112062\nmDNS", "服务搜索期间收到超长非法 PTR RDATA；解码失败后，网络长度被直接 memcpy 到栈上 `mdns_domain`。SRV RDLENGTH < 6 也会触发长度下溢。", "源码与上游补丁已核对；ASan 动态日志待本机执行。"),
         ("CVE-2026-8836\nSNMPv3", "`msgAuthenticationParameters` 超过 12 字节；长度断言被注释，解码器以网络 TLV 长度拷贝到固定栈缓冲区。", "源码与上游补丁已核对；ASan 动态日志待本机执行。"),
     ]
     for row in rows:
@@ -299,12 +299,12 @@ def create_report():
         for i, value in enumerate(row): cells[i].text = value
     format_table(vtable)
     add_heading(doc, "已提供的确定性回归")
-    add_text(doc, "`fuzz/vuln_repro/` 含两个独立 driver、选项覆盖配置、CMake 构建脚本和确定性 Ethernet PoC。`config_vuln_repros.sh` 只有在日志同时包含 `AddressSanitizer: stack-buffer-overflow` 与对应函数名时才返回成功；否则保留失败日志，避免把仅有源码线索误报为动态确认。PoC 文件与 driver 已通过字节/hash 校验和本机 g++ 语法检查，但当前环境缺少可用 Clang/WSL，尚未完成链接与执行。")
+    add_text(doc, "`fuzz/vuln_repro/` 含两个独立 driver、选项覆盖配置、CMake 构建脚本和确定性 Ethernet PoC。`config_vuln_repros.sh` 只有在日志同时包含 `AddressSanitizer: stack-buffer-overflow` 与对应函数名时才返回成功；否则保留失败日志，避免把仅有源码线索误报为动态确认。用户已在 WSL 成功完成编译和链接，但首版 PoC 未触发预期 ASan；已据日志修订种子，使 mDNS 样本到达 RDATA 拷贝分支，并使 SNMPv3 越界跨过整个栈上请求对象。修订样本待本机重跑确认。")
     add_text(doc, "mDNS 上游修复：ab2f69c7；SNMPv3 上游修复：0c957ec。补丁将作为根因对照，不修改课程源代码。完整漏洞分析见 `reports/vulnerabilities/`。", size=9)
 
     add_heading(doc, "5 迭代记录、复现与结论")
     add_text(doc, "初始阶段直接使用起始 10 个语料运行基线；随后分析二层分派和协议前缀，按报文边界增加 23 个种子，并补充字典，固定 20k budget 做 A/B。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后再次执行；语料生成器加入 `--check` 和 SHA-256 manifest，避免手工改样本导致不可复现。")
-    add_text(doc, "工具限制：当前执行环境 WSL 返回 `E_ACCESSDENIED`，系统未提供 Clang/LLVM；因此源代码覆盖率、漏洞动态触发与 6 小时运行均由明确脚本保留为待本机验证项。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行必须超过该数后，才能申报覆盖率加分。")
+    add_text(doc, "执行环境限制：当前桌面会话不能直接读取用户 WSL 文件系统中的运行日志；用户已验证 WSL Clang 18、CMake 与 Ninja 可完成漏洞目标编译和链接。修订 PoC 的 ASan 复现、覆盖率报告与 6 小时稳定性运行仍由明确脚本保留为待本机验证项。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行必须超过该数后，才能申报覆盖率加分。")
     add_heading(doc, "本机最终验证顺序")
     for item in (
         "在 Ubuntu 24.04 / WSL2 安装课程依赖：`clang-18 llvm-18 libclang-rt-18-dev cmake ninja-build`。",

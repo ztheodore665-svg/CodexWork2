@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 extern "C" {
@@ -14,7 +15,7 @@ extern "C" {
 }
 
 namespace {
-constexpr size_t kMaxFrame = 4096;
+constexpr size_t kMaxFrame = 8192;
 uint32_t random_state = 0x12345678;
 bool initialized;
 
@@ -62,7 +63,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     IP4_ADDR(&mask, 255, 255, 255, 0);
     IP4_ADDR(&gateway, 192, 0, 2, 254);
     if (!netif_add(&interface, &address, &mask, &gateway, nullptr,
-                   interface_init, ethernet_input)) return 0;
+                   interface_init, ethernet_input)) {
+        std::fprintf(stderr, "snmpv3_fuzzer: netif_add failed\n");
+        return 0;
+    }
     netif_set_default(&interface);
     netif_create_ip6_linklocal_address(&interface, 1);
     netif_ip6_addr_set_state(&interface, 0, IP6_ADDR_PREFERRED);
