@@ -1,3 +1,5 @@
 # Keep captured ASan evidence byte-for-byte so SHA256SUMS.txt remains verifiable.
 reports/vulnerability-repro/** -text
 reports/vulnerability-repro/**/*.log whitespace=-blank-at-eol
+fuzz/coverage-*/** -text whitespace=-blank-at-eol,-blank-at-eof
+reports/coverage-*/** -text whitespace=-blank-at-eol,-blank-at-eof

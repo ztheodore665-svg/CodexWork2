@@ -259,7 +259,7 @@ def create_report():
                     set_run_font(run, size=8.5, color=GRAY)
 
     add_heading(doc, "摘要")
-    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。两个公开缺陷已在 WSL / Clang 18 下通过 ASan 动态复现，完整日志已归档。旧版 33 种子配置的 10 分钟源码覆盖预跑为 1,978 / 3,913 行（50.55%），尚未超过 2,000 行门槛；最新定向路径修改待重新测量，6 小时稳定性也仍待完成。")
+    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。两个公开缺陷已在 WSL / Clang 18 下通过 ASan 动态复现，完整日志已归档。当前 36 种子配置在 120 秒 WSL 运行中覆盖 2,123 / 3,932 行（53.99%），越过 2,000 行起点 123 行；完整 6 小时稳定性仍待验证。")
 
     add_heading(doc, "1 目标与测试思路")
     add_text(doc, "lwIP 是嵌入式 TCP/IP 协议栈，`ethernet_input` 接收长度不可信的二层帧，再根据 EtherType 分派到 ARP、IPv4、IPv6 等路径。边界长度、VLAN、分片、扩展头、协议选项和状态清理均适合覆盖引导模糊测试。课程默认配置关闭重组以保持单帧确定性；输入校验关闭若干 checksum gate，使变异更容易进入协议处理逻辑。")
@@ -318,7 +318,7 @@ def create_report():
 
     add_heading(doc, "5 迭代记录、复现与结论")
     add_text(doc, "初始阶段直接使用起始 10 个语料运行基线；随后分析二层分派和协议前缀，按报文边界增加 23 个种子，并补充字典，固定 20k budget 做 A/B。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后再次执行；语料生成器加入 `--check` 和 SHA-256 manifest，避免手工改样本导致不可复现。")
-    add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志已复制并归档在 `reports/vulnerability-repro/20261203T142758Z/`。旧版 33 种子配置在 10 分钟预跑中覆盖 1,978 / 3,913 行（50.55%）；本轮新增 IGMP 组成员和 UDP 监听/动态端口后尚未重新测量。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行中，已覆盖行数按 Lines − Missed Lines 计算，必须严格大于 2,000 才达到加分起点。6 小时稳定性运行仍待补充。")
+    add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志已复制并归档在 `reports/vulnerability-repro/20261203T142758Z/`。当前 36 种子配置的 120 秒运行覆盖 2,123 / 3,932 行（53.99%），见 `reports/coverage-20261203T155435Z/`。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行中，已覆盖行数按 Lines − Missed Lines 计算，本次结果超过起点 123 行。完整 6 小时稳定性运行仍待补充。")
     add_heading(doc, "本机最终验证顺序")
     for item in (
         "在 Ubuntu 24.04 / WSL2 安装课程依赖：`clang-18 llvm-18 libclang-rt-18-dev cmake ninja-build`。",
@@ -332,7 +332,7 @@ def create_report():
     for i, head in enumerate(("项目", "证据文件", "提交判定")):
         evidence.cell(0, i).text = head
     for row in (
-        ("行覆盖", "reports/verify-run/targets-coverage.txt", "TOTAL 已覆盖行数 = Lines − Missed Lines，须 > 2,000；保留 HTML 与 profile"),
+        ("行覆盖", "reports/coverage-20261203T155435Z/targets-coverage.txt", "2,123 / 3,932 行（53.99%）；已超过 2,000 行起点"),
         ("mDNS / SNMPv3", "reports/vulnerability-repro/<时间戳>/*.log", "分别命中预期函数与 ASan 栈越界；exit code 记录在案"),
         ("6 小时长稳", "fuzz/runs/6h-<UTC 时间>/", "elapsed ≥ 21,600 秒、退出码 0、无 sanitizer 错误"),
     ):
