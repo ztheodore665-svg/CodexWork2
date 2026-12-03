@@ -3,16 +3,17 @@
 ## 当前已验证的内容
 
 - 课程起始 Driver 在 Windows x86-64 预编译版本上完成了 20,000 次基线和 20,000 次优化对照，随机种子为 17，其他预算参数一致。
-- 语料从 10 个以太网帧扩展到 33 个确定性帧，加入 ARP 响应、IPv4 选项和分片、TCP 选项、ICMP 错误、IPv6 扩展头与邻居发现/组播监听报文。
+- 语料从 10 个以太网帧扩展到 36 个确定性帧，加入 ARP 响应、IPv4 选项和分片、TCP 选项、ICMP 错误、IPv6 扩展头与邻居发现/组播监听报文，并针对 IGMP 组成员、UDP 动态端口与广播接收增加定向样本。
 - 同预算下 LibFuzzer `cov` 从 766 增至 820（+7.1%），`ft` 从 909 增至 980（+7.8%）。这两个值是模糊测试反馈计数，不是源码行覆盖率。
 - 优化语料运行 10,000,000 次，48 秒完成，峰值 RSS 526 MB，退出码 0，日志中无 AddressSanitizer 错误。该短测不是 6 小时稳定性证明。
 - 两个公开 CVE 已在 WSL、Clang 18 和 AddressSanitizer 下动态复现：mDNS 命中 `mdns_handle_response`，SNMPv3 命中 `snmp_parse_inbound_frame`，均报告 `stack-buffer-overflow`。ASan 中止被测进程，因此各自 `exit-code.txt` 为 1；验证脚本在确认报告和目标函数后返回成功。原始日志保存在 `reports/vulnerability-repro/20261203T142758Z/`。
-- 源码行覆盖率尚未测出；课程加分起点为 2,000 行。完整 6 小时稳定性运行也尚未完成，这两项仍需本地执行并保存证据。
+- 旧版 33 种子配置的 10 分钟预跑覆盖 1,978 / 3,913 行（50.55%），距离严格超过 2,000 行的门槛还差 23 行。随后新增了 IGMP 组成员、指定组查询/报告、UDP 广播和动态端口定向路径；这些变更尚待重新测量，不能沿用旧 profile 作为新版本成绩。
+- 完整 6 小时稳定性运行尚未完成，需在最终配置下运行并保存证据。
 
 ## 目录
 
 - `fuzz/myfuzzer.cpp`：课程 Ethernet 接收路径 Driver。
-- `fuzz/make_corpus.py`：生成 33 个确定性种子；`--check` 校验文件集、字节和 SHA-256。
+- `fuzz/make_corpus.py`：生成 36 个确定性种子；`--check` 校验文件集、字节和 SHA-256。
 - `fuzz/target.dict`：以太网、IPv4/IPv6、TCP/ICMP 的结构关键字。
   - `fuzz/vuln_repro/`：启用 mDNS 搜索与 SNMPv3 的两个独立 ASan 回归目标及 PoC 生成器。该配置额外预留一个 netif client-data slot，并启用 SNMP MIB2 所需的 `MIB2_STATS`；SNMPv3 测试端提供匹配 PoC 的确定性引擎 ID 与 `lab` 用户回调。它们与 6 小时主目标分开，避免预期漏洞中断稳定性运行。
 - `reports/baseline-20k/`、`reports/optimized-20k/`：相同预算对照日志。

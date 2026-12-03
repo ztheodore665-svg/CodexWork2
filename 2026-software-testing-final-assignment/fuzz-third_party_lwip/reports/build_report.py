@@ -72,7 +72,7 @@ def draw_flowchart():
         p2 = (end[0] - length * math.cos(angle + math.pi / 6), end[1] - length * math.sin(angle + math.pi / 6))
         draw.polygon((end, p1, p2), fill=color)
 
-    box((70, 105, 475, 245), "33 个确定性帧语料\nARP · IPv4 · IPv6", fill="#EAF3F8")
+    box((70, 105, 475, 245), "36 个确定性帧语料\nARP · IPv4 · IPv6", fill="#EAF3F8")
     box((598, 105, 1002, 245), "LibFuzzer 变异\n协议字典辅助", fill="#EAF3F8")
     box((1125, 105, 1530, 245), "持久 fuzz 进程\nLLVMFuzzerTestOneInput", fill="#EAF3F8", font=small_font)
     arrow((475, 175), (598, 175))
@@ -259,7 +259,7 @@ def create_report():
                     set_run_font(run, size=8.5, color=GRAY)
 
     add_heading(doc, "摘要")
-    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。两个公开缺陷已在 WSL2 / Clang 18 下通过 ASan 动态复现，完整日志已归档。源码行覆盖与 6 小时稳定性尚未完成，本报告将这两项保留为待验证。")
+    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。两个公开缺陷已在 WSL / Clang 18 下通过 ASan 动态复现，完整日志已归档。旧版 33 种子配置的 10 分钟源码覆盖预跑为 1,978 / 3,913 行（50.55%），尚未超过 2,000 行门槛；最新定向路径修改待重新测量，6 小时稳定性也仍待完成。")
 
     add_heading(doc, "1 目标与测试思路")
     add_text(doc, "lwIP 是嵌入式 TCP/IP 协议栈，`ethernet_input` 接收长度不可信的二层帧，再根据 EtherType 分派到 ARP、IPv4、IPv6 等路径。边界长度、VLAN、分片、扩展头、协议选项和状态清理均适合覆盖引导模糊测试。课程默认配置关闭重组以保持单帧确定性；输入校验关闭若干 checksum gate，使变异更容易进入协议处理逻辑。")
@@ -278,7 +278,7 @@ def create_report():
     doc.add_page_break()
     add_heading(doc, "2 Driver 实现与优化")
     add_bullet(doc, "引擎：LibFuzzer 持久化接口 `LLVMFuzzerTestOneInput`；源码构建采用 Clang、ASan、LLVM profile instrumentation 与 CMake/Ninja。")
-    add_bullet(doc, "输入：`make_corpus.py` 确定性生成 33 个 Ethernet 帧，覆盖 ARP 请求/响应、IPv4 选项/UDP/TCP/ICMP/IGMP、IPv6 扩展头/ND/MLD 和截断帧；SHA-256 manifest 用于回归核验。")
+    add_bullet(doc, "输入：`make_corpus.py` 当前确定性生成 36 个 Ethernet 帧，覆盖 ARP 请求/响应、IPv4 选项/UDP/TCP/ICMP/IGMP、IPv6 扩展头/ND/MLD 和截断帧；另为 IPv4 multicast listener、IGMP group query/report 和动态 UDP 端口补充定向样本；SHA-256 manifest 用于回归核验。")
     add_bullet(doc, "字典：增加 EtherType、IP 版本头、端口、TCP flag、IPv6 ICMP 等结构字节，提升变异形成可解析协议前缀的机会。")
     add_bullet(doc, "隔离：Driver 清理每次输入创建的 netif、协议邻居状态和 TCP 临时连接；丢弃所有链路输出，避免外部网络副作用。")
     add_bullet(doc, "报告：`report_coverage.sh` 合并 profile，分别输出推荐目标源文件及 core 文件的行/区域/分支报告与 HTML。")
@@ -318,7 +318,7 @@ def create_report():
 
     add_heading(doc, "5 迭代记录、复现与结论")
     add_text(doc, "初始阶段直接使用起始 10 个语料运行基线；随后分析二层分派和协议前缀，按报文边界增加 23 个种子，并补充字典，固定 20k budget 做 A/B。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后再次执行；语料生成器加入 `--check` 和 SHA-256 manifest，避免手工改样本导致不可复现。")
-    add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志已复制并归档在 `reports/vulnerability-repro/20261203T142758Z/`。源码行覆盖报告与 6 小时稳定性运行仍待补充。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行中，已覆盖行数按 Lines − Missed Lines 计算，必须严格大于 2,000 才达到加分起点。")
+    add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志已复制并归档在 `reports/vulnerability-repro/20261203T142758Z/`。旧版 33 种子配置在 10 分钟预跑中覆盖 1,978 / 3,913 行（50.55%）；本轮新增 IGMP 组成员和 UDP 监听/动态端口后尚未重新测量。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行中，已覆盖行数按 Lines − Missed Lines 计算，必须严格大于 2,000 才达到加分起点。6 小时稳定性运行仍待补充。")
     add_heading(doc, "本机最终验证顺序")
     for item in (
         "在 Ubuntu 24.04 / WSL2 安装课程依赖：`clang-18 llvm-18 libclang-rt-18-dev cmake ninja-build`。",

@@ -120,6 +120,7 @@ def ipv6_extension(header_kind: int, next_header: int, fields: bytes = b"") -> b
 
 def generate() -> dict[str, bytes]:
     udp_packet = udp(54321, 12345, b"fuzz")
+    udp_dynamic_port = udp(54321, 49153, b"dynamic")
     tcp_syn = tcp(flags=0x02)
     echo4 = struct.pack("!HH", 1, 1) + b"hello"
     arp_request = struct.pack("!HHBBH", 1, 0x0800, 6, 4, 1) + PEER_MAC + PEER4 + b"\0" * 6 + LOCAL4
@@ -160,6 +161,11 @@ def generate() -> dict[str, bytes]:
     igmp_report = igmp_report[:2] + struct.pack("!H", checksum(igmp_report)) + igmp_report[4:]
     igmp_group = ipaddress.ip_address("224.0.0.1").packed
     igmp_mac = bytes.fromhex("01005e000001")
+    mdns_group = ipaddress.ip_address("224.0.0.251").packed
+    igmp_specific_query = bytes([0x11, 10, 0, 0]) + mdns_group
+    igmp_specific_query = igmp_specific_query[:2] + struct.pack("!H", checksum(igmp_specific_query)) + igmp_specific_query[4:]
+    igmp_specific_report = bytes([0x16, 0, 0, 0]) + mdns_group
+    igmp_specific_report = igmp_specific_report[:2] + struct.pack("!H", checksum(igmp_specific_report)) + igmp_specific_report[4:]
 
     arp_reply = struct.pack("!HHBBH", 1, 0x0800, 6, 4, 2) + PEER_MAC + PEER4 + LOCAL_MAC + LOCAL4
     vlan = LOCAL_MAC + PEER_MAC + struct.pack("!HHH", 0x8100, 1, 0x0800) + ip4(17, udp_packet)
@@ -184,6 +190,7 @@ def generate() -> dict[str, bytes]:
         "ipv4-options-router-alert.bin": eth(0x0800, ip4(17, udp_packet, options=alert_options)),
         "ipv4-options-record-route.bin": eth(0x0800, ip4(17, udp_packet, options=record_route)),
         "ipv4-udp-empty.bin": eth(0x0800, ip4(17, udp(54321, 12345, b""))),
+        "ipv4-udp-dynamic-port.bin": eth(0x0800, ip4(17, udp_dynamic_port)),
         "ipv4-udp-broadcast.bin": eth(0x0800, ip4(17, udp(54321, 12345, b"broadcast"), dest=bytes.fromhex("ffffffff")), b"\xff" * 6),
         "ipv4-udp-multicast.bin": eth(0x0800, ip4(17, udp(54321, 5353, b"mdns"), dest=bytes.fromhex("e00000fb")), bytes.fromhex("01005e0000fb")),
         "ipv4-udp-fragment-first.bin": eth(0x0800, ip4(17, udp_packet, fragment=0x2000)),
@@ -194,6 +201,8 @@ def generate() -> dict[str, bytes]:
         "ipv4-icmp-destination-unreachable.bin": icmp4(3, 3, bytes(4) + quoted_udp),
         "ipv4-icmp-time-exceeded.bin": icmp4(11, 0, bytes(4) + quoted_udp),
         "ipv4-igmp-report.bin": eth(0x0800, ip4(2, igmp_report, dest=igmp_group, ttl=1), igmp_mac),
+        "ipv4-igmp-specific-query.bin": eth(0x0800, ip4(2, igmp_specific_query, dest=mdns_group, ttl=1), bytes.fromhex("01005e0000fb")),
+        "ipv4-igmp-specific-report.bin": eth(0x0800, ip4(2, igmp_specific_report, dest=mdns_group, ttl=1), bytes.fromhex("01005e0000fb")),
         "ipv6-udp-hopopts.bin": eth(0x86DD, ip6(0, hbh + udp6_body)),
         "ipv6-udp-destopts.bin": eth(0x86DD, ip6(60, destopts + udp6_body)),
         "ipv6-udp-routing.bin": eth(0x86DD, ip6(43, routing + udp6_body)),

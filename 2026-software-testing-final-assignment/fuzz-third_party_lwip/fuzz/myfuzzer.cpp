@@ -11,6 +11,7 @@ extern "C" {
 #include "lwip/priv/tcp_priv.h"
 #include "lwip/etharp.h"
 #include "lwip/ethip6.h"
+#include "lwip/igmp.h"
 #include "lwip/nd6.h"
 #include "netif/ethernet.h"
 }
@@ -21,6 +22,9 @@ uint32_t random_state = 0x12345678;
 bool initialized;
 // No host sockets or physical network interfaces are used.
 err_t discard_output(netif *, pbuf *) { return ERR_OK; }
+err_t interface_igmp_mac_filter(netif *, const ip4_addr_t *, enum netif_mac_filter_action) {
+    return ERR_OK;
+}
 void udp_receive(void *, udp_pcb *, pbuf *packet, const ip_addr_t *, u16_t) {
     if (packet) pbuf_free(packet);
 }
@@ -44,6 +48,7 @@ err_t interface_init(netif *interface) {
     interface->output = etharp_output;
     interface->output_ip6 = ethip6_output;
     interface->linkoutput = discard_output;
+    interface->igmp_mac_filter = interface_igmp_mac_filter;
     return ERR_OK;
 }
 void initialize() {
@@ -51,6 +56,14 @@ void initialize() {
     udp_pcb *udp = udp_new_ip_type(IPADDR_TYPE_ANY);
     if (!udp || udp_bind(udp, IP_ANY_TYPE, kPort) != ERR_OK) std::abort();
     udp_recv(udp, udp_receive, nullptr);
+    udp_set_flags(udp, SOF_BROADCAST);
+    udp_pcb *mdns_udp = udp_new_ip_type(IPADDR_TYPE_V4);
+    if (!mdns_udp || udp_bind(mdns_udp, IP_ANY_TYPE, 5353) != ERR_OK) std::abort();
+    udp_recv(mdns_udp, udp_receive, nullptr);
+    // The default lwIP ephemeral range starts at 49152; the first allocated port is 49153.
+    udp_pcb *ephemeral_udp = udp_new_ip_type(IPADDR_TYPE_V4);
+    if (!ephemeral_udp || udp_bind(ephemeral_udp, IP_ANY_TYPE, 0) != ERR_OK) std::abort();
+    udp_recv(ephemeral_udp, udp_receive, nullptr);
     tcp_pcb *tcp = tcp_new_ip_type(IPADDR_TYPE_ANY);
     if (!tcp || tcp_bind(tcp, IP_ANY_TYPE, kPort) != ERR_OK) std::abort();
     tcp_pcb *listener = tcp_listen(tcp);
@@ -83,6 +96,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     netif_ip6_addr_set_state(&interface, 0, IP6_ADDR_PREFERRED);
     netif_set_up(&interface);
     netif_set_link_up(&interface);
+    // Model a multicast-enabled link so IGMP control frames and multicast UDP reach input.
+    ip4_addr_t multicast_group;
+    IP4_ADDR(&multicast_group, 224, 0, 0, 251);
+    if (igmp_joingroup_netif(&interface, &multicast_group) != ERR_OK) std::abort();
     pbuf *packet = pbuf_alloc(PBUF_RAW, static_cast<u16_t>(size), PBUF_RAM);
     if (packet) {
         if (pbuf_take(packet, data, static_cast<u16_t>(size)) != ERR_OK) pbuf_free(packet);
