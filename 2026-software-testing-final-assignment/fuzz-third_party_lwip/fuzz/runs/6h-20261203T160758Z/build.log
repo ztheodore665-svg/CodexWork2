@@ -1,0 +1,58 @@
+-- The C compiler identification is Clang 18.1.8
+-- The CXX compiler identification is Clang 18.1.8
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/lib/llvm-18/bin/clang-18 - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/clang++-18 - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (4.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/xx/work/fuzz-third_party_lwip/fuzz/runs/6h-20261203T160758Z/build
+[1/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/altcp.c.o
+[2/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/altcp_alloc.c.o
+[3/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/altcp_tcp.c.o
+[4/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/dns.c.o
+[5/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/def.c.o
+[6/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/init.c.o
+[7/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/inet_chksum.c.o
+[8/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ip.c.o
+[9/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/lowpower.c.o
+[10/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/mem.c.o
+[11/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/memp.c.o
+[12/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/net_group.c.o
+[13/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/netif.c.o
+[14/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/raw.c.o
+[15/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/pbuf.c.o
+[16/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/stats.c.o
+[17/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/sys.c.o
+[18/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/tcp.c.o
+[19/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/tcp_in.c.o
+[20/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/timeouts.c.o
+[21/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/tcp_out.c.o
+[22/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/udp.c.o
+[23/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/acd.c.o
+[24/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/autoip.c.o
+[25/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/dhcp.c.o
+[26/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/icmp.c.o
+[27/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/etharp.c.o
+[28/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/igmp.c.o
+[29/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/ip4.c.o
+[30/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/ip4_addr.c.o
+[31/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv4/ip4_frag.c.o
+[32/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/dhcp6.c.o
+[33/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/ethip6.c.o
+[34/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/inet6.c.o
+[35/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/icmp6.c.o
+[36/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/ip6_addr.c.o
+[37/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/ip6_frag.c.o
+[38/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/ip6.c.o
+[39/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/mld6.c.o
+[40/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/netif/ethernet.c.o
+[41/43] Building CXX object CMakeFiles/myfuzzer.dir/myfuzzer.cpp.o
+[42/43] Building C object CMakeFiles/lwipcore.dir/home/xx/work/fuzz-third_party_lwip/third_party_lwip/src/core/ipv6/nd6.c.o
+[43/43] Linking CXX executable /home/xx/work/fuzz-third_party_lwip/fuzz/runs/6h-20261203T160758Z/bin/third_party_lwip-fuzz

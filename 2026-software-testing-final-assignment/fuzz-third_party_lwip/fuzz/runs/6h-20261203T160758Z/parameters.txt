@@ -1,0 +1,4 @@
+mode=--seconds
+budget=21600
+seed=17
+max_len=4096

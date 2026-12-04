@@ -259,7 +259,7 @@ def create_report():
                     set_run_font(run, size=8.5, color=GRAY)
 
     add_heading(doc, "摘要")
-    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）；另完成 10,000,000 次短时压力运行。两个公开缺陷已在 WSL / Clang 18 下通过 ASan 动态复现，完整日志已归档。当前 36 种子配置在 120 秒 WSL 运行中覆盖 2,123 / 3,932 行（53.99%），越过 2,000 行起点 123 行；完整 6 小时稳定性仍待验证。")
+    add_text(doc, "本实验围绕以太网接收入口构造原始帧 fuzz target，并以结构化语料和协议字典改善覆盖引导搜索。相同二进制、相同 20,000 次预算下，LibFuzzer 反馈 cov 从 766 增至 820（+7.1%），ft 从 909 增至 980（+7.8%）。两个公开缺陷已在 WSL / Clang 18 下通过 ASan 动态复现，完整日志已归档。36 种子配置的 120 秒预跑覆盖 2,123 / 3,932 行（53.99%）；六小时主 fuzz 完成 21,601 秒、2,561,764,357 次执行，退出码 0、峰值 RSS 520 MB、无 sanitizer 错误，最终覆盖 2,136 / 3,932 行（54.32%）。")
 
     add_heading(doc, "1 目标与测试思路")
     add_text(doc, "lwIP 是嵌入式 TCP/IP 协议栈，`ethernet_input` 接收长度不可信的二层帧，再根据 EtherType 分派到 ARP、IPv4、IPv6 等路径。边界长度、VLAN、分片、扩展头、协议选项和状态清理均适合覆盖引导模糊测试。课程默认配置关闭重组以保持单帧确定性；输入校验关闭若干 checksum gate，使变异更容易进入协议处理逻辑。")
@@ -296,7 +296,7 @@ def create_report():
         for i, value in enumerate(values): cells[i].text = value
     format_table(table)
     add_text(doc, "最终 cov 提升 54（7.05%），ft 提升 71（7.81%）。cov/ft 是 LibFuzzer 的覆盖反馈计数，不等同于源代码行覆盖。初始值因种子集不同而不同；最终值是同等 fuzz 次数下观察到的结果。", size=9)
-    add_text(doc, "优化配置另完成 10,000,000 次运行：48 秒、约 208,333 exec/s、峰值 RSS 526 MB、退出码 0；日志未出现 ASan 报错。这证明短时吞吐与未崩溃，不替代课程要求的 6 小时稳定性证据。", size=9)
+    add_text(doc, "优化语料短测完成 10,000,000 次运行：48 秒、约 208,333 exec/s、峰值 RSS 526 MB、退出码 0，日志未出现 ASan 报错。六小时主 fuzz 于 2026-12-03T16:08:05Z 至 2026-12-03T22:08:06Z 运行 21,601 秒，完成 2,561,764,357 次执行，平均 118,594 exec/s，峰值 RSS 520 MB，退出码 0，日志未发现 sanitizer/runtime error。运行记录见 `fuzz/runs/6h-20261203T160758Z/`。", size=9)
 
     add_heading(doc, "4 缺陷分析与复现状态")
     add_text(doc, "对 lwIP 2.2.1 源码与公开上游修复逐行比对，定位两个可由网络输入触发的栈越界写。两者位于默认课程 profile 未编译启用的可选应用，因此加入隔离的 ASan 回归 target；不把结果混入主 Ethernet 稳定性运行。漏洞编号均为公开 CVE，本实验目标是复核并形成可重复证据，不宣称独立原创发现。")
@@ -318,13 +318,13 @@ def create_report():
 
     add_heading(doc, "5 迭代记录、复现与结论")
     add_text(doc, "初始阶段直接使用起始 10 个语料运行基线；随后分析二层分派和协议前缀，按报文边界增加 23 个种子，并补充字典，固定 20k budget 做 A/B。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后再次执行；语料生成器加入 `--check` 和 SHA-256 manifest，避免手工改样本导致不可复现。")
-    add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志已复制并归档在 `reports/vulnerability-repro/20261203T142758Z/`。当前 36 种子配置的 120 秒运行覆盖 2,123 / 3,932 行（53.99%），见 `reports/coverage-20261203T155435Z/`。课程清单给出的行覆盖起始值是 2,000 行；`targets-coverage.txt` 的 TOTAL 行中，已覆盖行数按 Lines − Missed Lines 计算，本次结果超过起点 123 行。完整 6 小时稳定性运行仍待补充。")
+    add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志归档在 `reports/vulnerability-repro/20261203T142758Z/`。36 种子配置的 120 秒预跑覆盖 2,123 / 3,932 行（53.99%）；六小时主 fuzz 的最终报告位于 `reports/6h-20261203T160758Z/`，覆盖 2,136 / 3,932 行（54.32%）。覆盖行数按 TOTAL 的 Lines − Missed Lines 计算，两次运行均超过 2,000 行起点。六小时运行耗时 21,601 秒，退出码 0，无 sanitizer/runtime error；详细日志及 profile 位于 `fuzz/runs/6h-20261203T160758Z/`。")
     add_heading(doc, "本机最终验证顺序")
     for item in (
         "在 Ubuntu 24.04 / WSL2 安装课程依赖：`clang-18 llvm-18 libclang-rt-18-dev cmake ninja-build`。",
         "从交付包目录运行 `python3 fuzz/make_corpus.py --check`，再运行 `./config_fuzzing.sh --runs 20000 fuzz/verify-run` 与 `./report_coverage.sh fuzz/verify-run`，保存 TOTAL 行和 HTML 报告。",
         "已完成：`python3 fuzz/vuln_repro/generate_cve_corpus.py --check && ./config_vuln_repros.sh`；两份日志均命中预期函数与 ASan 栈越界，见 `reports/vulnerability-repro/20261203T142758Z/`。",
-        "先检查覆盖/复现，再运行 `./run_6h.sh`；保留 `started-at.txt`、`finished-at.txt`、`exit-code.txt`、`parameters.txt` 与 `fuzz.log`。",
+        "已完成：`./run_6h.sh`；运行目录 `fuzz/runs/6h-20261203T160758Z/` 记录开始/结束时间、参数、退出码、fuzz 日志和 profile，耗时 21,601 秒，退出码 0。",
     ):
         add_bullet(doc, item)
     add_heading(doc, "加分证据检查表")
@@ -332,15 +332,15 @@ def create_report():
     for i, head in enumerate(("项目", "证据文件", "提交判定")):
         evidence.cell(0, i).text = head
     for row in (
-        ("行覆盖", "reports/coverage-20261203T155435Z/targets-coverage.txt", "2,123 / 3,932 行（53.99%）；已超过 2,000 行起点"),
+        ("行覆盖", "reports/6h-20261203T160758Z/targets-coverage.txt", "2,136 / 3,932 行（54.32%）；已超过 2,000 行起点"),
         ("mDNS / SNMPv3", "reports/vulnerability-repro/<时间戳>/*.log", "分别命中预期函数与 ASan 栈越界；exit code 记录在案"),
-        ("6 小时长稳", "fuzz/runs/6h-<UTC 时间>/", "elapsed ≥ 21,600 秒、退出码 0、无 sanitizer 错误"),
+        ("6 小时长稳", "fuzz/runs/6h-20261203T160758Z/", "21,601 秒、退出码 0、无 sanitizer/runtime error"),
     ):
         cells = evidence.add_row().cells
         for i, value in enumerate(row): cells[i].text = value
     format_table(evidence)
     add_heading(doc, "结论")
-    add_text(doc, "本阶段已完成 driver/语料/字典交付、20k 同预算优化对照、10M 短测和两项公开缺陷的 ASan 动态复现。mDNS `mdns_handle_response` 与 SNMPv3 `snmp_parse_inbound_frame` 均由 ASan 报告栈缓冲区溢出，原始日志和退出码已归档。要取得覆盖率加分证据，`targets-coverage.txt` 的 TOTAL 已覆盖行数（Lines − Missed Lines）必须大于 2,000；另需完成退出码 0、无 sanitizer 错误的 6 小时运行。")
+    add_text(doc, "本阶段已完成 driver/语料/字典交付、20k 同预算优化对照、10M 短测、两项公开缺陷的 ASan 动态复现、超过 2,000 行的源码覆盖和六小时稳定性运行。mDNS `mdns_handle_response` 与 SNMPv3 `snmp_parse_inbound_frame` 均由 ASan 报告栈缓冲区溢出，原始日志和退出码已归档；六小时主 fuzz 运行 21,601 秒、退出码 0、无 sanitizer/runtime error，最终覆盖 2,136 / 3,932 行（54.32%）。")
     add_heading(doc, "参考资料")
     for item in (
         "LLVM, LibFuzzer 文档：llvm.org/docs/LibFuzzer.html",

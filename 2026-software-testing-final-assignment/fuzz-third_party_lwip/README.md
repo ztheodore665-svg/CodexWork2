@@ -5,10 +5,10 @@
 - 课程起始 Driver 在 Windows x86-64 预编译版本上完成了 20,000 次基线和 20,000 次优化对照，随机种子为 17，其他预算参数一致。
 - 语料从 10 个以太网帧扩展到 36 个确定性帧，加入 ARP 响应、IPv4 选项和分片、TCP 选项、ICMP 错误、IPv6 扩展头与邻居发现/组播监听报文，并针对 IGMP 组成员、UDP 动态端口与广播接收增加定向样本。
 - 同预算下 LibFuzzer `cov` 从 766 增至 820（+7.1%），`ft` 从 909 增至 980（+7.8%）。这两个值是模糊测试反馈计数，不是源码行覆盖率。
-- 优化语料运行 10,000,000 次，48 秒完成，峰值 RSS 526 MB，退出码 0，日志中无 AddressSanitizer 错误。该短测不是 6 小时稳定性证明。
+- 优化语料短测运行 10,000,000 次，48 秒完成，峰值 RSS 526 MB，退出码 0，日志中无 AddressSanitizer 错误。
 - 两个公开 CVE 已在 WSL、Clang 18 和 AddressSanitizer 下动态复现：mDNS 命中 `mdns_handle_response`，SNMPv3 命中 `snmp_parse_inbound_frame`，均报告 `stack-buffer-overflow`。ASan 中止被测进程，因此各自 `exit-code.txt` 为 1；验证脚本在确认报告和目标函数后返回成功。原始日志保存在 `reports/vulnerability-repro/20261203T142758Z/`。
 - 当前 36 种子配置的 120 秒 WSL 预跑覆盖 2,123 / 3,932 行（53.99%），超过 2,000 行起点 123 行；完整 profile、文本报告和 HTML 保存在 `fuzz/coverage-20261203T155435Z/` 与 `reports/coverage-20261203T155435Z/`。
-- 完整 6 小时稳定性运行尚未完成，需在最终配置下运行并保存证据。
+- 六小时主 fuzz 已完成：运行 21,601 秒，退出码 0，无 sanitizer 错误；执行 2,561,764,357 次，平均 118,594 exec/s，峰值 RSS 520 MB。长跑覆盖 2,136 / 3,932 行（54.32%），最终报告和日志见 `fuzz/runs/6h-20261203T160758Z/` 与 `reports/6h-20261203T160758Z/`。
 
 ## 目录
 
@@ -19,6 +19,7 @@
 - `reports/baseline-20k/`、`reports/optimized-20k/`：相同预算对照日志。
 - `reports/optimized-10m/`：10,000,000 次短时压力日志。
 - `fuzz/coverage-20261203T155435Z/` 与 `reports/coverage-20261203T155435Z/`：36 种子配置的源码覆盖运行、profile 与 HTML 报告。
+- `fuzz/runs/6h-20261203T160758Z/` 与 `reports/6h-20261203T160758Z/`：6 小时稳定性日志、原始 profile 与最终覆盖报告。
 - `reports/vulnerability-repro/20261203T142758Z/`：两项公开 CVE 的 ASan 原始日志及被测进程退出码。
 
 ## 本地运行
@@ -61,4 +62,4 @@ python3 fuzz/vuln_repro/generate_cve_corpus.py --check
 
 ## 范围说明
 
-默认 6 小时目标使用课程选定的 `ethernet_input` 接收路径，配置固定在 `fuzz/lwipopts.h`。mDNS 与 SNMPv3 回归另行编译；本次已在 WSL/Clang 18 下分别于 `mdns_handle_response` 和 `snmp_parse_inbound_frame` 复现 ASan 栈越界。两者是 lwIP 2.2.1 源码中的已公开上游缺陷，复现日志按时间戳归档。36 种子配置已越过行覆盖起点；完整 6 小时稳定性运行仍待验证。
+默认长稳目标使用课程选定的 `ethernet_input` 接收路径，配置固定在 `fuzz/lwipopts.h`。mDNS 与 SNMPv3 回归另行编译；本次已在 WSL/Clang 18 下分别于 `mdns_handle_response` 和 `snmp_parse_inbound_frame` 复现 ASan 栈越界。两者是 lwIP 2.2.1 源码中的已公开上游缺陷，复现日志按时间戳归档。36 种子配置的 120 秒预跑与六小时长跑均超过 2,000 行起点；六小时长跑退出码为 0，耗时超过 21,600 秒且无 sanitizer 错误。
