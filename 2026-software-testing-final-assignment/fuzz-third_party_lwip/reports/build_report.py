@@ -247,8 +247,8 @@ def create_report():
     set_run_font(r, size=10, color=BLUE)
 
     meta = doc.add_table(rows=2, cols=2)
-    meta.cell(0, 0).text = "姓名：________________"
-    meta.cell(0, 1).text = "学号：________________"
+    meta.cell(0, 0).text = "姓名：曾国财"
+    meta.cell(0, 1).text = "学号：24336008"
     meta.cell(1, 0).text = "A/B：Windows x64；源码验证：Ubuntu 24.04"
     meta.cell(1, 1).text = "源码版本：lwIP 2.2.1"
     format_table(meta, header=False)
@@ -316,8 +316,14 @@ def create_report():
     add_text(doc, "`fuzz/vuln_repro/` 含两个独立 driver、选项覆盖配置、CMake 构建脚本和确定性 Ethernet PoC。`config_vuln_repros.sh` 只有在日志同时包含 `AddressSanitizer: stack-buffer-overflow` 与对应函数名时才报告复现成功。用户在 WSL2 / Clang 18 下完成构建并成功复现两项越界：mDNS 300 字节非法 PTR RDATA 命中 `mdns_handle_response`；SNMPv3 4096 字节认证参数命中 `snmp_parse_inbound_frame`。ASan 中止使被测进程退出码为 1，脚本据日志校验后返回成功。原始日志与退出码保存在 `reports/vulnerability-repro/20261203T142758Z/`。")
     add_text(doc, "mDNS 上游修复：ab2f69c7；SNMPv3 上游修复：0c957ec。补丁将作为根因对照，不修改课程源代码。完整漏洞分析见 `reports/vulnerabilities/`。", size=9)
 
-    add_heading(doc, "5 迭代记录、复现与结论")
-    add_text(doc, "初始阶段直接使用起始 10 个语料运行基线；随后分析二层分派和协议前缀，按报文边界增加 23 个种子，并补充字典，固定 20k budget 做 A/B。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后再次执行；语料生成器加入 `--check` 和 SHA-256 manifest，避免手工改样本导致不可复现。")
+    doc.add_page_break()
+    add_heading(doc, "5 迭代记录、模型协作与复现")
+    add_text(doc, "基线阶段使用起始 10 个语料；按二层分派与协议前缀增加 23 个种子，得到 33 个种子的改进组，并在固定 20k budget 下完成 A/B。此后又加入组播、IGMP 与动态 UDP 端口等定向样本，最终主语料为 36 个。曾遇到 LibFuzzer 不接受词条尾部行内注释，删除注释后重跑；生成器加入 `--check` 和 SHA-256 manifest，避免手工修改样本导致不可复现。")
+    add_heading(doc, "大模型辅助与问题迭代")
+    add_text(doc, "开发期间将真实编译错误、首次未触发 ASan 的日志和配置片段提交给 Codex 进行多轮排查。模型输出仅作为诊断假设；是否采纳以本机重新构建、确定性语料检查和 sanitizer 日志为准。")
+    add_bullet(doc, "构建配置：针对 `mdns.c` 中 `netif_alloc_client_data_id` 未声明和 SNMP MIB2 缺少统计配置的问题，结合 lwIP 选项补充 `LWIP_NUM_NETIF_CLIENT_DATA=1`、`MIB2_STATS=1`，并增加 SNMPv3 测试端口；随后在 WSL / Clang 18 下完成构建。")
+    add_bullet(doc, "PoC 触达：首轮固定输入只显示执行结束，没有预期函数栈帧或 ASan 报告；根据日志回查报文路径、应用配置和目标回调，调整确定性 PoC 生成器及独立 driver。最终 mDNS 与 SNMPv3 日志分别命中目标函数和 `stack-buffer-overflow`。")
+    add_bullet(doc, "复核方式：对模型建议逐项运行 corpus `--check`、Clang 构建及两项 ASan 回归；仅保留检查通过的改动。固定预算 A/B、源码覆盖和六小时运行均以实际日志/profile 作为结果依据。")
     add_text(doc, "复现环境为 WSL、Clang 18、CMake 与 Ninja；两项修订 PoC 的 ASan 日志归档在 `reports/vulnerability-repro/20261203T142758Z/`。36 种子配置的 120 秒预跑覆盖 2,123 / 3,932 行（53.99%）；六小时主 fuzz 的最终报告位于 `reports/6h-20261203T160758Z/`，覆盖 2,136 / 3,932 行（54.32%）。覆盖行数按 TOTAL 的 Lines − Missed Lines 计算，两次运行均超过 2,000 行起点。六小时运行耗时 21,601 秒，退出码 0，无 sanitizer/runtime error；详细日志及 profile 位于 `fuzz/runs/6h-20261203T160758Z/`。")
     add_heading(doc, "本机最终验证顺序")
     for item in (
