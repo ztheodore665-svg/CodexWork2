@@ -12,7 +12,7 @@ from docx.shared import Inches, Pt, RGBColor
 
 HERE = Path(__file__).resolve().parent
 PACKAGE = HERE.parent
-OUT_DOCX = HERE / "姓名-学号-《软件测试实验》课程报告.docx"
+OUT_DOCX = HERE / "24336008-曾国财-《软件测试实验》课程报告.docx"
 FLOW_PNG = HERE / "workflow.png"
 NAVY = "17324D"
 BLUE = "1D6FA5"
