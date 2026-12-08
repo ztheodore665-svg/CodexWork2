@@ -19,8 +19,8 @@
 
 ```bash
 run="fuzz/coverage-$(date -u +%Y%m%dT%H%M%SZ)"
-./config_fuzzing.sh --seconds 120 "$run"
-./report_coverage.sh "$run"
+bash ./config_fuzzing.sh --seconds 120 "$run"
+bash ./report_coverage.sh "$run"
 ```
 
 本结果证明当前配置达到行数起点，不替代最终 6 小时稳定性运行的覆盖率与退出证据。

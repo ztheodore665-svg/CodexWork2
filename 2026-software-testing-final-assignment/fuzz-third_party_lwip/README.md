@@ -24,7 +24,7 @@
 
 ## 本地运行
 
-在 Ubuntu 24.04 或 WSL2 Ubuntu 24.04 中安装课程依赖，并从本目录执行：
+在 Ubuntu 24.04 或 WSL2 Ubuntu 24.04 中安装课程依赖，并从本目录执行。Shell 脚本统一通过 `bash` 启动，避免 ZIP 解压或 NTFS 挂载未保留执行权限：
 
 ```bash
 sudo apt update
@@ -33,8 +33,8 @@ export CC=clang-18
 export CXX=clang++-18
 export PATH="/usr/lib/llvm-18/bin:$PATH"
 python3 fuzz/make_corpus.py --check
-./config_fuzzing.sh --runs 20000 fuzz/verify-run
-./report_coverage.sh fuzz/verify-run
+bash ./config_fuzzing.sh --runs 20000 fuzz/verify-run
+bash ./report_coverage.sh fuzz/verify-run
 ```
 
 `report_coverage.sh` 会生成 `reports/verify-run/targets-coverage.txt`、`core-coverage.txt` 及 HTML。课程清单对 `third_party_lwip` 标注的行覆盖加分起点是 2,000 行；按 `targets-coverage.txt` 的 `TOTAL` 计算已覆盖行数，即 `Lines - Missed Lines`，必须严格大于 2,000 才达到起点。保留覆盖报告、HTML 和对应 profile 作为证据。
@@ -43,7 +43,7 @@ python3 fuzz/make_corpus.py --check
 
 ```bash
 python3 fuzz/vuln_repro/generate_cve_corpus.py --check
-./config_vuln_repros.sh
+bash ./config_vuln_repros.sh
 ```
 
 脚本仅在日志同时出现预期函数名和 `AddressSanitizer: stack-buffer-overflow` 时报告复现成功；复现日志保存在 `reports/vulnerability-repro/`。
@@ -51,13 +51,13 @@ python3 fuzz/vuln_repro/generate_cve_corpus.py --check
 完成上述回归且未出现 sanitizer 错误后，启动单进程 6 小时主 fuzz：
 
 ```bash
-./run_6h.sh
+bash ./run_6h.sh
 ```
 
 日志、参数、profile 和开始/结束时间保存在 `fuzz/runs/6h-<UTC 时间>/`。运行完成后执行：
 
 ```bash
-./report_coverage.sh fuzz/runs/6h-<UTC 时间>
+bash ./report_coverage.sh fuzz/runs/6h-<UTC 时间>
 ```
 
 ## 范围说明

@@ -22,9 +22,9 @@
 ## 重复运行
 
 ```bash
-./run_6h.sh
+bash ./run_6h.sh
 run="$(ls -td fuzz/runs/6h-* | head -n 1)"
-./report_coverage.sh "$run"
+bash ./report_coverage.sh "$run"
 ```
 
 稳定性判定应同时确认实际 elapsed 至少 21,600 秒、`exit-code.txt` 为 0，并且 `fuzz.log` 无 sanitizer 错误。
