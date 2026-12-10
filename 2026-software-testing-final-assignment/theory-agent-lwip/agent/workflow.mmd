@@ -1,0 +1,11 @@
+flowchart TD
+    A[测试任务与停止预算] --> B[读取上下文<br/>README、driver、协议语料、源码覆盖清单]
+    B --> C[LLM 规划器<br/>结合上轮覆盖反馈选择语料组]
+    C --> D{JSON schema 与白名单校验}
+    D -- 非法动作 --> X[拒绝动作并留存错误]
+    D -- 通过 --> E[固定执行器<br/>复制许可种子并运行 LibFuzzer / ASan]
+    E --> F[结果采集<br/>cov、ft、行覆盖、崩溃、耗时、RSS]
+    F --> G{预算耗尽或发生 sanitizer 错误?}
+    G -- 否 --> C
+    G -- 是 --> H[保留语料、profile、日志与模型轨迹]
+    H --> I[生成可复核摘要与对照分析]
