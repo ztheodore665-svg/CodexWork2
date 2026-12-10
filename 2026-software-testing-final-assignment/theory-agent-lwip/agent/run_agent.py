@@ -256,7 +256,7 @@ def validate_plan_object(parsed: dict[str, Any]) -> dict[str, str]:
 def llm_plan(
     *, round_index: int, rounds: int, observations: list[dict[str, Any]],
     context: dict[str, Any], endpoint: str, api_key: str, model: str,
-    prompt_path: Path,
+    prompt_path: Path, timeout_seconds: int, diagnostics_dir: Path,
 ) -> tuple[dict[str, str], dict[str, Any]]:
     system_prompt = prompt_path.read_text(encoding="utf-8")
     user_payload = {
@@ -278,14 +278,46 @@ def llm_plan(
         ],
     }
     user_prompt = json.dumps(user_payload, ensure_ascii=False, sort_keys=True)
-    request_data = json.dumps({
+    response_format = {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "lwip_fuzz_plan",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "focus": {"type": "string", "enum": list(FOCI)},
+                    "rationale": {"type": "string", "minLength": 1, "maxLength": 500},
+                },
+                "required": ["focus", "rationale"],
+                "additionalProperties": False,
+            },
+        },
+    }
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+    request_payload = {
         "model": model,
         "temperature": 0,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-    }).encode("utf-8")
+        "reasoning_effort": "none",
+        "max_tokens": 512,
+        "response_format": response_format,
+        "messages": messages,
+    }
+    prompt_sha256 = hashlib.sha256((system_prompt + "\n" + user_prompt).encode("utf-8")).hexdigest()
+    request_data = json.dumps(request_payload, ensure_ascii=False).encode("utf-8")
+    write_json(diagnostics_dir / f"planner-request-round-{round_index + 1:02d}.json", {
+        "round": round_index + 1,
+        "model": model,
+        "endpoint": endpoint,
+        "request_timeout_seconds": timeout_seconds,
+        "reasoning_effort": request_payload["reasoning_effort"],
+        "response_format": response_format,
+        "prompt_sha256": prompt_sha256,
+        "messages": messages,
+    })
     request = urllib.request.Request(
         endpoint.rstrip("/") + "/chat/completions", data=request_data,
         headers={
@@ -295,7 +327,7 @@ def llm_plan(
     )
     start = time.monotonic()
     try:
-        with urllib.request.urlopen(request, timeout=90) as response:
+        with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
             response_data = json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"LLM planner request failed: {exc}") from exc
@@ -304,20 +336,41 @@ def llm_plan(
         content = response_data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError("OpenAI-compatible response is missing choices[0].message.content") from exc
-    parsed = extract_json_object(str(content))
-    plan = validate_plan_object(parsed)
+    raw_content = str(content)
+    try:
+        parsed = extract_json_object(raw_content)
+        plan = validate_plan_object(parsed)
+    except ValueError as exc:
+        diagnostic_path = diagnostics_dir / f"planner-invalid-response-round-{round_index + 1:02d}.json"
+        choices = response_data.get("choices")
+        finish_reason = (
+            choices[0].get("finish_reason")
+            if isinstance(choices, list) and choices and isinstance(choices[0], dict)
+            else None
+        )
+        write_json(diagnostic_path, {
+            "round": round_index + 1,
+            "model": model,
+            "endpoint": endpoint,
+            "request_timeout_seconds": timeout_seconds,
+            "prompt_sha256": prompt_sha256,
+            "response_sha256": hashlib.sha256(raw_content.encode("utf-8")).hexdigest(),
+            "finish_reason": finish_reason,
+            "usage": response_data.get("usage"),
+            "error": str(exc),
+            "content": raw_content[:12000],
+            "content_truncated": len(raw_content) > 12000,
+        })
+        raise RuntimeError(f"Planner response could not be validated; see {diagnostic_path}") from exc
     return plan, {
         "provider_endpoint": endpoint,
         "model": model,
+        "request_timeout_seconds": timeout_seconds,
         "latency_seconds": round(elapsed, 3),
-        "prompt_sha256": hashlib.sha256((system_prompt + "\n" + user_prompt).encode("utf-8")).hexdigest(),
-        "response_sha256": hashlib.sha256(str(content).encode("utf-8")).hexdigest(),
+        "prompt_sha256": prompt_sha256,
+        "response_sha256": hashlib.sha256(raw_content.encode("utf-8")).hexdigest(),
         "usage": response_data.get("usage"),
-        "request_messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        "raw_response": str(content),
+        "raw_response": raw_content,
     }
 
 
@@ -380,6 +433,8 @@ def run_experiment(args: argparse.Namespace) -> int:
         raise ValueError("runs-total must be a positive multiple of rounds")
     if args.replicate < 1:
         raise ValueError("replicate must be >= 1")
+    if args.llm_timeout <= 0:
+        raise ValueError("llm-timeout must be positive")
     if args.mode == "baseline" and args.planner == "openai-compatible":
         raise ValueError("Baseline mode uses its fixed schedule and does not call an LLM")
     out.mkdir(parents=True, exist_ok=False)
@@ -449,22 +504,16 @@ def run_experiment(args: argparse.Namespace) -> int:
             plan, planner_meta = llm_plan(
                 round_index=round_index, rounds=args.rounds, observations=observations,
                 context=context, endpoint=endpoint, api_key=api_key, model=model,
-                prompt_path=prompt_path,
+                prompt_path=prompt_path, timeout_seconds=args.llm_timeout, diagnostics_dir=out,
             )
-            request_record = {
-                "round": round_index + 1,
-                "model": planner_meta["model"],
-                "endpoint": planner_meta["provider_endpoint"],
-                "prompt_sha256": planner_meta["prompt_sha256"],
-                "messages": planner_meta.pop("request_messages"),
-            }
-            write_json(out / f"planner-request-round-{round_index + 1:02d}.json", request_record)
             write_json(out / f"planner-response-round-{round_index + 1:02d}.json", {
                 "model": planner_meta["model"],
                 "response_sha256": planner_meta["response_sha256"],
                 "content": planner_meta.pop("raw_response"),
                 "validated_plan": plan,
                 "usage": planner_meta.get("usage"),
+                "latency_seconds": planner_meta.get("latency_seconds"),
+                "request_timeout_seconds": planner_meta.get("request_timeout_seconds"),
             })
             planner_meta["planner"] = "openai-compatible"
 
@@ -613,6 +662,10 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--replicate", type=int, default=1)
     parser.add_argument("--round-timeout", type=int, default=180)
+    parser.add_argument(
+        "--llm-timeout", type=int, default=600,
+        help="Maximum seconds to wait for one OpenAI-compatible planner response",
+    )
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--build-dir", type=Path, help="Optional reusable build dir outside the target tree")
     return parser

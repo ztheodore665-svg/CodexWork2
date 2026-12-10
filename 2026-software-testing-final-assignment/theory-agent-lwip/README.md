@@ -1,34 +1,96 @@
-# lwIP 覆盖反馈测试 Agent
+# 《软件测试》理论课期末论文：测试 Agent
 
-本目录存放选题一的 Agent 实现、实验脚本和报告源码。被测项目在同分支的相邻目录 [fuzz-third_party_lwip](../fuzz-third_party_lwip/README.md)；本地离线成果包另含精简源码 ZIP 和已归档的实验日志。
+选题一，学生曾国财（24336008），被测目标为 `fuzz-third_party_lwip` 的 lwIP 2.2.1 Ethernet 接收路径。
 
-## 运行
+## 当前状态
 
-在 WSL2/Ubuntu 安装 Clang 18、LLVM 18、CMake、Ninja 与 Python。进入本目录后：
+- Agent、固定计划基线、结果分析脚本、36 个种子对应的被测源码包和历史证据已整理。
+- WSL 已通过 mirrored 网络访问 Ollama，且直接 API 请求返回过符合格式的 JSON。Agent 集成 smoke 已遇到两种失败：原 90 秒时限超时；延长后，模型响应未包含 JSON 对象。现在请求使用 JSON Schema 限定输出，并关闭 Qwen3 的推理模式；请求和无效响应都会写入 smoke 目录，仍需重跑验证。
+- 正式 3 组配对对照尚未运行。因此报告和 PDF 是明确标记的草稿，不能作为最终实验报告提交。
+- Agent 源码归档：[CodexWork2 中的理论作业目录](https://github.com/ztheodore665-svg/CodexWork2/tree/workspace/2026-software-testing-final-assignment/2026-software-testing-final-assignment/theory-agent-lwip)。
+
+## WSL 环境和被测项目
+
+在 WSL Ubuntu 中进入本目录并解压随包源码：
 
 ```bash
-export PROJECT_DIR="$(cd ../fuzz-third_party_lwip && pwd)"
-export CC=clang-18 CXX=clang++-18
-export LLVM_PROFDATA=llvm-profdata-18 LLVM_COV=llvm-cov-18
+cd '/mnt/d/大三作业/软件测试/理论大作业/测试Agent-lwIP'
+mkdir -p target
+unzip -oq target/fuzz-third_party_lwip-source.zip -d target
+sudo apt update
+sudo apt install -y build-essential clang-18 llvm-18 libclang-rt-18-dev cmake ninja-build python3
+export CC=clang-18
+export CXX=clang++-18
+export LLVM_PROFDATA=llvm-profdata-18
+export LLVM_COV=llvm-cov-18
 export PATH="/usr/lib/llvm-18/bin:$PATH"
+export PROJECT_DIR="$PWD/target/fuzz-third_party_lwip"
 python3 -m unittest discover -s agent/tests -p 'test_*.py' -v
 ```
 
-Windows Ollama 需运行 `qwen3:8b`，并让 WSL 通过 localhost 访问服务：
+`unzip -t target/fuzz-third_party_lwip-source.zip` 可先检查源码包完整性。目标在内存中解析 Ethernet 帧，不访问物理网络接口。
+
+## 接入本地 Ollama
+
+Windows Ollama 需保持运行。该环境已验证 WSL mirrored 模式可通过 localhost 访问：
 
 ```bash
+wslinfo --networking-mode
+curl -fsS http://localhost:11434/api/tags
 export OPENAI_BASE_URL=http://localhost:11434/v1
 export OPENAI_MODEL=qwen3:8b
 export OPENAI_API_KEY=ollama
+```
+
+`/api/tags` 应列出 `qwen3:8b`。本地 Ollama 忽略占位 API key；不要把真实密钥写进轨迹、报告或提交包。如果网络模式不是 `mirrored` 或 curl 失败，先恢复 WSL 到 Windows Ollama 的连接，再运行 Agent。
+
+## 先做 100 次 smoke
+
+```bash
 SMOKE="$PWD/results/agent-smoke-$(date -u +%Y%m%dT%H%M%SZ)"
-python3 agent/run_agent.py --project-dir "$PROJECT_DIR" --out-dir "$SMOKE" --mode agent --planner openai-compatible --runs-total 100 --rounds 1 --seed 17
+python3 agent/run_agent.py \
+  --project-dir "$PROJECT_DIR" \
+  --out-dir "$SMOKE" \
+  --mode agent \
+  --planner openai-compatible \
+  --runs-total 100 \
+  --rounds 1 \
+  --llm-timeout 600 \
+  --seed 17
+```
+
+只有当 `$SMOKE/summary.json` 同时显示模型为 `qwen3:8b`、`llm_call_count=1`、`runs_completed=100` 且 `termination_reason=budget_exhausted` 时，才进入正式试验。若没有 `summary.json`，先运行 `cat "$SMOKE/failure.json"` 查看错误；如果错误指向无效响应，再检查 `$SMOKE/planner-invalid-response-round-01.json` 中模型返回的内容。保留 smoke 目录后再排查。
+
+## 正式配对试验
+
+```bash
 bash agent/run_study.sh "$PWD/results/theory-agent-study"
 ```
 
-先确认 smoke 的 summary.json 显示一次模型调用和 100 次执行，再启动正式试验。正式试验每个条件运行 3 次、每次 20,000 个输入。完整日志与覆盖结果保存在本地 results 目录，不纳入代码归档。
+脚本对固定顺序基线和 LLM Agent 各运行 3 次，配对种子为 17、18、19；每次 20,000 个输入、5 轮、每轮 4,000 个输入。LLM 请求默认等待 600 秒，可通过 `LLM_TIMEOUT_SECONDS` 调整。它自动输出 `paired-results.csv` 和 `analysis.md`。预计会进行 15 次模型规划调用，并保留每轮请求、响应、日志、覆盖 profile 和命令轨迹。请等待命令完整退出，并检查 `run-status.tsv` 中六次运行都为 0。
 
-## 报告状态
+历史的 6 小时运行、人工扩充语料对照与两个公开 CVE 回归仅作为背景证据；它们不是本 Agent 的对照结果，也不代表 Agent 新发现了漏洞。
 
-报告源稿记录了模型接口 smoke 与既有课程实验，正式的 Agent/基线配对实验尚待运行。请勿把历史 CVE 回归或六小时测试写成 Agent 新发现；正式结果以每次运行的 summary、轨迹和 analysis.md 为准。
+## 完成报告
 
-完整本地目录另含 `target/fuzz-third_party_lwip-source.zip`、`evidence/lab-results/`、可编辑 DOCX 草稿和 PDF 草稿。
+将实际 `analysis.md` 中的数据填入 `report/工作报告.md` 第 5.1 节，并同步摘要中的待补说明。保留每次运行的轨迹和日志。完成后，在 Windows PowerShell 中进入本目录并安装报告生成依赖：
+
+```powershell
+python -m pip install python-docx reportlab pillow
+python report/build_docx.py --final
+python report/build_report.py
+```
+
+生成 `report/工作报告.docx` 和 `report/工作报告.pdf`。构建脚本会拒绝含有待测占位符的最终版。DOCX 便于编辑，PDF 用于提交前检查。
+
+## 文件说明
+
+- `agent/run_agent.py`：受限规划器和确定性测试执行器。
+- `agent/prompts/planner_system.md`：系统提示词。
+- `agent/run_study.sh`、`agent/analyze_results.py`：配对实验和汇总。
+- `agent/tests/test_agent.py`：Planner 校验、种子选择、结果解析等快速单元测试。
+- `agent/workflow.mmd`：Mermaid 流程图源文件。
+- `target/fuzz-third_party_lwip-source.zip`：可复现目标源码、驱动、36 个种子、配置与回归样例；不含编译产物和运行缓存。
+- `evidence/lab-results/`：早期课程实验原始日志与覆盖率摘要。
+- `report/工作报告.md`、`report/工作报告_草稿.docx`、`report/工作报告_草稿.pdf`：报告源稿和当前草稿。
+

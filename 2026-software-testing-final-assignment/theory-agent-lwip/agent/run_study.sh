@@ -38,6 +38,7 @@ for replicate in 1 2 3; do
             --runs-total 20000 \
             --rounds 5 \
             --seed 17 \
+            --llm-timeout "${LLM_TIMEOUT_SECONDS:-600}" \
             --replicate "$replicate" || run_status=$?
         printf '%s\t%s\t%s\n' "$mode" "$replicate" "$run_status" >> "$study_root/run-status.tsv"
     done
