@@ -1,0 +1,14 @@
+FUNCTION main :
+vx := #7
+t2 := #0 - vx
+vneg := t2
+vsame := vx
+vmul_zero := #0
+vmul_one_left := vx
+vmul_one_right := vx
+WRITE vneg
+WRITE vsame
+WRITE vmul_zero
+WRITE vmul_one_left
+WRITE vmul_one_right
+RETURN #0

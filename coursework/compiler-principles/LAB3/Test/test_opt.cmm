@@ -1,0 +1,15 @@
+int main() {
+    int x = 7;
+    int neg = 0 - x;
+    int same = x - 0;
+    int mul_zero = x * 0;
+    int mul_one_left = 1 * x;
+    int mul_one_right = x * 1;
+
+    write(neg);
+    write(same);
+    write(mul_zero);
+    write(mul_one_left);
+    write(mul_one_right);
+    return 0;
+}
