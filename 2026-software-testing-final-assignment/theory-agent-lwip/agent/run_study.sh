@@ -20,7 +20,7 @@ if [[ -z "${OPENAI_BASE_URL:-}" || -z "${OPENAI_MODEL:-}" ]]; then
     exit 2
 fi
 
-build_dir="$study_root/build-cache"
+build_dir=${AGENT_BUILD_DIR:-"$study_root/build-cache"}
 : > "$study_root/run-status.tsv"
 for replicate in 1 2 3; do
     if (( replicate % 2 == 1 )); then modes=(baseline agent); else modes=(agent baseline); fi

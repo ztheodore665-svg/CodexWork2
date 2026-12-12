@@ -5,8 +5,8 @@
 ## 当前状态
 
 - Agent、固定计划基线、结果分析脚本、36 个种子对应的被测源码包和历史证据已整理。
-- WSL 已通过 mirrored 网络访问 Ollama，且直接 API 请求返回过符合格式的 JSON。Agent 集成 smoke 已遇到两种失败：原 90 秒时限超时；延长后，模型响应未包含 JSON 对象。现在请求使用 JSON Schema 限定输出，并关闭 Qwen3 的推理模式；请求和无效响应都会写入 smoke 目录，仍需重跑验证。
-- 正式 3 组配对对照尚未运行。因此报告和 PDF 是明确标记的草稿，不能作为最终实验报告提交。
+- WSL 已通过 mirrored 网络访问 Ollama。前两次 Agent smoke 分别遇到请求超时和非 JSON 响应；加入 JSON Schema 约束与推理控制后，2026-12-12 的 100 次 smoke 已通过：`qwen3:8b` 完成 1 次规划，选择 `control`，执行 100 次，退出码 0。摘要位于 `results/agent-smoke-20261212T052602Z/summary.json`。该结果验证集成链路，不代表 Agent 相对基线的提升。
+- 正式 3 组配对对照尚未运行。因此报告和 PDF 仍是明确标记的草稿，不能作为最终实验报告提交。
 - Agent 源码归档：[CodexWork2 中的理论作业目录](https://github.com/ztheodore665-svg/CodexWork2/tree/workspace/2026-software-testing-final-assignment/2026-software-testing-final-assignment/theory-agent-lwip)。
 
 ## WSL 环境和被测项目
@@ -59,15 +59,17 @@ python3 agent/run_agent.py \
   --seed 17
 ```
 
-只有当 `$SMOKE/summary.json` 同时显示模型为 `qwen3:8b`、`llm_call_count=1`、`runs_completed=100` 且 `termination_reason=budget_exhausted` 时，才进入正式试验。若没有 `summary.json`，先运行 `cat "$SMOKE/failure.json"` 查看错误；如果错误指向无效响应，再检查 `$SMOKE/planner-invalid-response-round-01.json` 中模型返回的内容。保留 smoke 目录后再排查。
+Smoke 通过条件是 `$SMOKE/summary.json` 显示模型为 `qwen3:8b`、`llm_call_count=1`、`runs_completed=100` 且 `termination_reason=budget_exhausted`。本项目于 2026-12-12 达到该条件；运行摘要同时记录 `focus=control`、11 个种子、`target_lines=1009`、`core_lines=2437` 和退出码 0。若以后重跑时没有 `summary.json`，先运行 `cat "$SMOKE/failure.json"` 查看错误；如果错误指向无效响应，再检查 `$SMOKE/planner-invalid-response-round-01.json` 中模型返回的内容。
 
 ## 正式配对试验
 
 ```bash
-bash agent/run_study.sh "$PWD/results/theory-agent-study"
+STUDY="$PWD/results/theory-agent-study-$(date -u +%Y%m%dT%H%M%SZ)"
+AGENT_BUILD_DIR="$HOME/lwip-theory-agent-build-cache" \
+  LLM_TIMEOUT_SECONDS=600 bash agent/run_study.sh "$STUDY"
 ```
 
-脚本对固定顺序基线和 LLM Agent 各运行 3 次，配对种子为 17、18、19；每次 20,000 个输入、5 轮、每轮 4,000 个输入。LLM 请求默认等待 600 秒，可通过 `LLM_TIMEOUT_SECONDS` 调整。它自动输出 `paired-results.csv` 和 `analysis.md`。预计会进行 15 次模型规划调用，并保留每轮请求、响应、日志、覆盖 profile 和命令轨迹。请等待命令完整退出，并检查 `run-status.tsv` 中六次运行都为 0。
+脚本对固定顺序基线和 LLM Agent 各运行 3 次，配对种子为 17、18、19；每次 20,000 个输入、5 轮、每轮 4,000 个输入。LLM 请求默认等待 600 秒，可通过 `LLM_TIMEOUT_SECONDS` 调整。`AGENT_BUILD_DIR` 将编译缓存放到结果目录之外，便于单独归档实验数据。脚本自动输出 `paired-results.csv` 和 `analysis.md`。预计会进行 15 次模型规划调用，并保留每轮请求、响应、日志、覆盖 profile 和命令轨迹。请等待命令完整退出，并检查 `run-status.tsv` 中六次运行都为 0。
 
 历史的 6 小时运行、人工扩充语料对照与两个公开 CVE 回归仅作为背景证据；它们不是本 Agent 的对照结果，也不代表 Agent 新发现了漏洞。
 

@@ -165,6 +165,7 @@ def parse_flow(markdown: str, regular: str, bold: str) -> list[object]:
     )
     h1 = ParagraphStyle("H1CJK", parent=body, fontName=bold, fontSize=16, leading=22, spaceBefore=12, spaceAfter=7, keepWithNext=True, textColor=colors.HexColor("#173C5A"))
     h2 = ParagraphStyle("H2CJK", parent=body, fontName=bold, fontSize=13, leading=18, spaceBefore=9, spaceAfter=5, keepWithNext=True, textColor=colors.HexColor("#244F73"))
+    h2_table = ParagraphStyle("H2TableCJK", parent=h2, keepWithNext=False)
     note = ParagraphStyle("NoteCJK", parent=body, fontSize=10.5, leading=14, backColor=colors.HexColor("#FFF4DE"), borderColor=colors.HexColor("#D5A74F"), borderWidth=0.6, borderPadding=7, spaceBefore=4, spaceAfter=8)
     caption = ParagraphStyle("CaptionCJK", parent=body, fontSize=10.5, leading=13, alignment=TA_CENTER, textColor=colors.HexColor("#586777"), spaceAfter=8)
     table_style = ParagraphStyle("TableCJK", parent=body, fontSize=10.5, leading=13.5, alignment=TA_LEFT, spaceAfter=0)
@@ -197,7 +198,9 @@ def parse_flow(markdown: str, regular: str, bold: str) -> list[object]:
             i += 1
             continue
         if raw.startswith("### "):
-            story.append(Paragraph(escape_markup(raw[4:]), h2))
+            next_content = next((line.strip() for line in lines[i + 1:] if line.strip()), "")
+            heading_style = h2_table if next_content.startswith("|") else h2
+            story.append(Paragraph(escape_markup(raw[4:]), heading_style))
             i += 1
             continue
         if raw.startswith("![") and raw.endswith(")"):
