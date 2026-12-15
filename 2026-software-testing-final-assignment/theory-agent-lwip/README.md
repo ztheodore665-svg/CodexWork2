@@ -7,7 +7,7 @@
 - Agent、固定计划基线、结果分析脚本、36 个种子对应的被测源码包和历史证据已整理。
 - WSL 已通过 mirrored 网络访问 Ollama。前两次 Agent smoke 分别遇到请求超时和非 JSON 响应；加入 JSON Schema 约束与推理控制后，2026-12-12 的 100 次 smoke 已通过：`qwen3:8b` 完成 1 次规划，选择 `control`，执行 100 次，退出码 0。摘要位于 `results/agent-smoke-20261212T052602Z/summary.json`。该结果验证集成链路，不代表 Agent 相对基线的提升。
 - 正式 3 组配对对照已完成：固定计划与 LLM Agent 各 3 次、每次 20,000 次输入，六次运行均为退出码 0。目标行覆盖率为 49.54% ± 0.64% 对 33.59% ± 2.68%，核心行覆盖率为 41.45% ± 0.28% 对 30.01% ± 2.48%；Agent 的 15 轮全部选中 control。结果不支持当前 Agent 提升覆盖的假设，报告已按负结果更新，不作统计显著性结论。
-- 完整试验数据目前位于 WSL：`$HOME/lwip-theory-agent-20261210-074436/results/theory-agent-study-20261212T235231Z`。正式提交前，将该目录复制到本项目的 `results/`，保留逐轮模型请求/响应、日志、语料哈希和 coverage profile。
+- 完整试验数据已从 WSL 复制到 `results/theory-agent-study-20261212T235231Z/`，包含六次运行的逐轮模型请求/响应、日志、语料哈希和 coverage profile；目录约 4.8 MiB，不含编译缓存。
 - Agent 源码归档：[CodexWork2 中的理论作业目录](https://github.com/ztheodore665-svg/CodexWork2/tree/workspace/2026-software-testing-final-assignment/2026-software-testing-final-assignment/theory-agent-lwip)。
 
 ## WSL 环境和被测项目
@@ -72,7 +72,7 @@ AGENT_BUILD_DIR="$HOME/lwip-theory-agent-build-cache" \
 
 脚本对固定顺序基线和 LLM Agent 各运行 3 次，配对种子为 17、18、19；每次 20,000 个输入、5 轮、每轮 4,000 个输入。LLM 请求默认等待 600 秒，可通过 `LLM_TIMEOUT_SECONDS` 调整。`AGENT_BUILD_DIR` 将编译缓存放到结果目录之外，便于单独归档实验数据。脚本自动输出 `paired-results.csv` 和 `analysis.md`。预计会进行 15 次模型规划调用，并保留每轮请求、响应、日志、覆盖 profile 和命令轨迹。请等待命令完整退出，并检查 `run-status.tsv` 中六次运行都为 0。
 
-本项目的正式结果目录为 `$HOME/lwip-theory-agent-20261210-074436/results/theory-agent-study-20261212T235231Z`。将其归档到 Windows 项目目录的命令如下：
+复现正式试验后，可用以下命令将新生成的研究目录从 WSL 归档到 Windows 项目目录：
 
 ```bash
 RESULTS="$HOME/lwip-theory-agent-20261210-074436/results/theory-agent-study-20261212T235231Z"
